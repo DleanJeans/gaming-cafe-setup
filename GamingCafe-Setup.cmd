@@ -2,19 +2,6 @@
 setlocal
 title Gaming Cafe Setup
 
-rem Steam overlay shortcut (default Shift+Tab clashes with in-game keys). Edits every account's localconfig.vdf under the Steam folder.
-rem Steam must be closed to keep the edit, so this closes it (it is not reopened). Keeps a .bak next to each file.
-set "OVERLAY_MOD=Shift"
-set "OVERLAY_KEY=KEY_F2"
-set "STEAM_DIR="
-for /f "tokens=2,*" %%a in ('reg query "HKCU\Software\Valve\Steam" /v SteamPath 2^>nul') do set "STEAM_DIR=%%b"
-if not defined STEAM_DIR goto :skip_overlay
-set "STEAM_DIR=%STEAM_DIR:/=\%"
-echo Setting Steam overlay shortcut to %OVERLAY_MOD%+%OVERLAY_KEY%...
-powershell -NoProfile -Command "$d=$env:STEAM_DIR;$q=[char]34;$t=[char]9;$newline=$t+$t+$q+'InGameOverlayShortcutKey'+$q+$t+$t+$q+$env:OVERLAY_MOD+$t+$env:OVERLAY_KEY+$q;$s=Get-Process steam -ErrorAction SilentlyContinue;if($s){& ($d+'\steam.exe') -shutdown;$s|Wait-Process -Timeout 30 -ErrorAction SilentlyContinue;if(Get-Process steam -ErrorAction SilentlyContinue){exit 1}};foreach($f in Get-ChildItem ($d+'\userdata\*\config\localconfig.vdf')){$b=$f.FullName+'.bak';if(-not(Test-Path $b)){Copy-Item $f.FullName $b};$lines=New-Object Collections.Generic.List[string];$lines.AddRange([string[]][IO.File]::ReadAllLines($f.FullName));$i=-1;for($j=0;$j -lt $lines.Count;$j++){if($lines[$j] -like '*InGameOverlayShortcutKey*'){$i=$j;break}};if($i -ge 0){$lines[$i]=$newline}else{$h=$lines.IndexOf($t+$q+'system'+$q);if($h -lt 0){exit 1};$lines.Insert($h+2,$newline)};[IO.File]::WriteAllLines($f.FullName,$lines)}"
-if errorlevel 1 (echo   Steam overlay patch failed, settings left unchanged.) else (echo   Steam overlay shortcut set.)
-:skip_overlay
-
 rem Official Chrome Web Store listings.
 set "DARK_READER=https://chromewebstore.google.com/detail/dark-reader/eimadpbcbfnmbkopoojfekhnkhdbieeh?hl=en"
 set "UBLOCK_ORIGIN_LITE=https://chromewebstore.google.com/detail/ublock-origin-lite/ddkjiahejlhfcafbddmgiahcphecmpfh?hl=en"
@@ -22,9 +9,8 @@ set "UBLOCK_ORIGIN_LITE=https://chromewebstore.google.com/detail/ublock-origin-l
 rem Official Tracker.gg Windows download.
 set "MARVEL_RIVALS_TRACKER=https://download.overwolf.com/install/Download?ExtensionId=cbalplcokeaonnkeckofomheibnkijnbloilkjhh&partnerId=4504&utm_campaign=none"
 
-rem Official GitHub Desktop Windows download (starts the installer download) and Claude Desktop download page.
+rem Official GitHub Desktop Windows download (starts the installer download).
 set "GITHUB_DESKTOP=https://central.github.com/deployments/desktop/desktop/latest/win32"
-set "CLAUDE_DESKTOP=https://claude.com/download"
 
 rem Marvel Rivals player stats.
 set "RIVALS_DATA=https://rivalsdata.com/player/520435205"
@@ -56,14 +42,11 @@ start "" "%PENI_MAPS%"
 rem Installers the script opens once downloaded. Older copies are removed first so the wait below only sees new downloads.
 set "TRACKER_INSTALLER=%USERPROFILE%\Downloads\Marvel Rivals Tracker - Installer.exe"
 set "GITHUB_INSTALLER=%USERPROFILE%\Downloads\GitHubDesktopSetup-x64.exe"
-set "CLAUDE_INSTALLER=%USERPROFILE%\Downloads\Claude Setup.exe"
 if exist "%TRACKER_INSTALLER%" del "%TRACKER_INSTALLER%"
 if exist "%GITHUB_INSTALLER%" del "%GITHUB_INSTALLER%"
-if exist "%CLAUDE_INSTALLER%" del "%CLAUDE_INSTALLER%"
 
-echo Starting the GitHub Desktop download and opening the Claude Desktop download page...
+echo Starting the GitHub Desktop download...
 start "" "%GITHUB_DESKTOP%"
-start "" "%CLAUDE_DESKTOP%"
 
 echo Starting the official Marvel Rivals Tracker download...
 start "" "%MARVEL_RIVALS_TRACKER%"
@@ -123,9 +106,8 @@ start "" "%ProgramFiles%\LGHUB\lghub.exe"
 :skip_dpi
 
 rem Open each installer once its download has finished (waits up to 120s in total for the files to stop growing).
-rem The Claude installer only downloads after you click Download for Windows on the Claude page.
-echo Waiting for the installer downloads (Tracker, GitHub Desktop, Claude Desktop)...
-powershell -NoProfile -Command "$fs=@($env:TRACKER_INSTALLER,$env:GITHUB_INSTALLER,$env:CLAUDE_INSTALLER);$p=@{};$sz=@{};for($i=0;$i -lt 120 -and $p.Count -lt $fs.Count;$i++){foreach($f in $fs){if($p[$f]){continue};if(Test-Path -LiteralPath $f){$n=(Get-Item -LiteralPath $f).Length;if($n -gt 0 -and $sz[$f] -eq $n){Start-Process -FilePath $f;$p[$f]=1}else{$sz[$f]=$n}}};Start-Sleep 1};if($p.Count -lt $fs.Count){exit 1}"
+echo Waiting for the installer downloads (Tracker, GitHub Desktop)...
+powershell -NoProfile -Command "$fs=@($env:TRACKER_INSTALLER,$env:GITHUB_INSTALLER);$p=@{};$sz=@{};for($i=0;$i -lt 120 -and $p.Count -lt $fs.Count;$i++){foreach($f in $fs){if($p[$f]){continue};if(Test-Path -LiteralPath $f){$n=(Get-Item -LiteralPath $f).Length;if($n -gt 0 -and $sz[$f] -eq $n){Start-Process -FilePath $f;$p[$f]=1}else{$sz[$f]=$n}}};Start-Sleep 1};if($p.Count -lt $fs.Count){exit 1}"
 if errorlevel 1 (echo   Some installers were not found in Downloads, run those yourself once downloaded.) else (echo   Installers opened.)
 
 echo.
@@ -135,8 +117,7 @@ echo   2. Click "Add to Chrome" on the uBlock Origin Lite tab.
 echo   3. Check your Marvel Rivals stats on the RivalsData tab.
 echo   4. Check the maps on the Peni tab.
 echo   5. Check the RivalsData stats and RivalsMeta characters tabs.
-echo   6. Click Download for Windows on the Claude page if it has not downloaded yet.
-echo   7. Click through the installer windows that opened: Tracker, GitHub Desktop, Claude Desktop (if the cafe allows it).
+echo   6. Click through the installer windows that opened: Tracker and GitHub Desktop (if the cafe allows it).
 echo.
 echo The browser extensions install only after Chrome asks for your confirmation.
 pause
