@@ -1,12 +1,20 @@
 # gaming-cafe-setup
 
-One-click setup for a gaming cafe PC. Run `GamingCafe-Setup.cmd` to:
+One-click setup scripts for a gaming cafe PC. Each script edits the `set` lines at the top of its sections to change the values.
 
-- open Dark Reader, uBlock Origin Lite, RivalsData (player and stats), RivalsMeta characters (rank 6+) and Peni maps in one Chrome window
+## `GamingCafe-Setup.cmd` (shared, any game)
+
+- open the Dark Reader and uBlock Origin Lite pages in Chrome
 - start the GitHub Desktop download
-- start the Marvel Rivals Tracker download and open the Tracker and GitHub Desktop installers from Downloads as they finish
 - set the Windows pointer speed and dark mode
-- set Marvel Rivals graphics to Low (patches `%LocalAppData%\Marvel\Saved\Config\Windows\GameUserSettings.ini`; applies the Low preset values and a 240 FPS limit; keeps a `.bak`; skipped if the file is missing)
 - set Logitech G HUB DPI levels (patches `%LocalAppData%\LGHUB\settings.db`; the first run keeps a `.bak`)
 
-Edit the `set` lines at the top of each section to change the values.
+## `MarvelRivals-Setup.cmd` (Marvel Rivals only)
+
+- open RivalsData (player and stats), RivalsMeta characters (rank 6+) and Peni maps in Chrome
+- start the Marvel Rivals Tracker download
+- set Marvel Rivals graphics to Low and a 240 FPS limit (patches `%LocalAppData%\Marvel\Saved\Config\Windows\GameUserSettings.ini`; keeps a `.bak`; skipped if the file is missing)
+
+## `Open-Installers.cmd`
+
+Waits for the Tracker and GitHub Desktop installers in Downloads and opens them. Run it after the other two scripts have started their downloads.

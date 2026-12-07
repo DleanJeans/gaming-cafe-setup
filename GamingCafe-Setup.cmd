@@ -2,25 +2,15 @@
 setlocal
 title Gaming Cafe Setup
 
+rem Shared setup for any game: Chrome extensions, GitHub Desktop, Windows settings and G HUB DPI.
+rem Game-specific setup lives in its own script (MarvelRivals-Setup.cmd); Open-Installers.cmd opens the downloaded installers.
+
 rem Official Chrome Web Store listings.
 set "DARK_READER=https://chromewebstore.google.com/detail/dark-reader/eimadpbcbfnmbkopoojfekhnkhdbieeh?hl=en"
 set "UBLOCK_ORIGIN_LITE=https://chromewebstore.google.com/detail/ublock-origin-lite/ddkjiahejlhfcafbddmgiahcphecmpfh?hl=en"
 
-rem Official Tracker.gg Windows download.
-set "MARVEL_RIVALS_TRACKER=https://download.overwolf.com/install/Download?ExtensionId=cbalplcokeaonnkeckofomheibnkijnbloilkjhh&partnerId=4504&utm_campaign=none"
-
 rem Official GitHub Desktop Windows download (starts the installer download).
 set "GITHUB_DESKTOP=https://central.github.com/deployments/desktop/desktop/latest/win32"
-
-rem Marvel Rivals player stats.
-set "RIVALS_DATA=https://rivalsdata.com/player/520435205"
-
-rem %% in the RivalsMeta URL escapes the percent sign for batch.
-set "RIVALS_STATS=https://rivalsdata.com/stats"
-set "RIVALS_META=https://rivalsmeta.com/characters?rank=6%%2B"
-
-rem Peni maps.
-set "PENI_MAPS=https://pgc-talha.github.io/Peni/#/maps"
 
 set "CHROME=%ProgramFiles%\Google\Chrome\Application\chrome.exe"
 if not exist "%CHROME%" set "CHROME=%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe"
@@ -28,28 +18,18 @@ if not exist "%CHROME%" set "CHROME=%LocalAppData%\Google\Chrome\Application\chr
 
 echo Opening the official setup pages...
 if not exist "%CHROME%" goto :no_chrome
-start "" "%CHROME%" "%UBLOCK_ORIGIN_LITE%" "%DARK_READER%" "%RIVALS_DATA%" "%RIVALS_STATS%" "%RIVALS_META%" "%PENI_MAPS%"
+start "" "%CHROME%" "%UBLOCK_ORIGIN_LITE%" "%DARK_READER%"
 goto :pages_done
 :no_chrome
 start "" "%UBLOCK_ORIGIN_LITE%"
 start "" "%DARK_READER%"
-start "" "%RIVALS_DATA%"
-start "" "%RIVALS_STATS%"
-start "" "%RIVALS_META%"
-start "" "%PENI_MAPS%"
 :pages_done
 
-rem Installers the script opens once downloaded. Older copies are removed first so the wait below only sees new downloads.
-set "TRACKER_INSTALLER=%USERPROFILE%\Downloads\Marvel Rivals Tracker - Installer.exe"
+rem Remove an older installer first so Open-Installers.cmd only sees the new download.
 set "GITHUB_INSTALLER=%USERPROFILE%\Downloads\GitHubDesktopSetup-x64.exe"
-if exist "%TRACKER_INSTALLER%" del "%TRACKER_INSTALLER%"
 if exist "%GITHUB_INSTALLER%" del "%GITHUB_INSTALLER%"
-
 echo Starting the GitHub Desktop download...
 start "" "%GITHUB_DESKTOP%"
-
-echo Starting the official Marvel Rivals Tracker download...
-start "" "%MARVEL_RIVALS_TRACKER%"
 
 rem Windows pointer speed: 1-20 on the Settings slider (default 10).
 set "MOUSE_SPEED=5"
@@ -62,23 +42,6 @@ echo Setting Windows dark mode...
 set "PERSONALIZE=HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
 reg add "%PERSONALIZE%" /v AppsUseLightTheme /t REG_DWORD /d 0 /f >nul
 reg add "%PERSONALIZE%" /v SystemUsesLightTheme /t REG_DWORD /d 0 /f >nul
-
-rem Marvel Rivals graphics to Low and max FPS 240 (FrameRateLimit): the exact [ScalabilityGroups] values the game writes for its Low preset.
-rem Missing keys are added (the game omits them until a preset is applied); other settings are untouched.
-rem Skipped if the file is missing, so run the game once first. Close the game before running.
-set "RIVALS_INI=%LocalAppData%\Marvel\Saved\Config\Windows\GameUserSettings.ini"
-if not exist "%RIVALS_INI%" goto :skip_graphics
-echo Setting Marvel Rivals graphics to Low...
-rem Keep the first backup; later runs would overwrite it with already-patched settings.
-if not exist "%RIVALS_INI%.bak" copy "%RIVALS_INI%" "%RIVALS_INI%.bak" >nul
-powershell -NoProfile -Command "$p=$env:RIVALS_INI;$lines=New-Object Collections.Generic.List[string];$lines.AddRange([string[]](Get-Content -LiteralPath $p));$h=$lines.IndexOf('[ScalabilityGroups]');if($h -lt 0){$lines.Add('');$lines.Add('[ScalabilityGroups]');$h=$lines.Count-1};$m=$lines.IndexOf('[/Script/Marvel.MarvelGameUserSettings]');if($m -lt 0){$lines.Add('');$lines.Add('[/Script/Marvel.MarvelGameUserSettings]');$m=$lines.Count-1};$v=[ordered]@{ViewDistanceQuality=1;ShadowQuality=0;PostProcessQuality=0;TextureQuality=0;EffectsQuality=0;FoliageQuality=0;ShadingQuality=0;ReflectionQuality=1;GlobalIlluminationQuality=1};foreach($k in $v.Keys){$s='sg.'+$k+'=';$newline=$s+$v[$k];$i=-1;for($j=0;$j -lt $lines.Count;$j++){if($lines[$j].StartsWith($s)){$i=$j;break}};if($i -ge 0){$lines[$i]=$newline}else{$lines.Insert($h+1,$newline)}};$f=-1;for($j=0;$j -lt $lines.Count;$j++){if($lines[$j].StartsWith('FrameRateLimit=')){$f=$j;break}};if($f -ge 0){$lines[$f]='FrameRateLimit=240.000000'}else{$m=$lines.IndexOf('[/Script/Marvel.MarvelGameUserSettings]');$lines.Insert($m+1,'FrameRateLimit=240.000000')};[IO.File]::WriteAllLines($p,$lines)"
-if errorlevel 1 echo   PowerShell reported an error while patching.
-rem Show what is actually in the file now, and only report success if the values are there.
-echo   File: %RIVALS_INI%
-findstr /b /c:"sg." /c:"FrameRateLimit=" "%RIVALS_INI%"
-findstr /b /c:"FrameRateLimit=240" "%RIVALS_INI%" >nul
-if errorlevel 1 (echo   NOT applied: FrameRateLimit is not 240 in the file.) else (echo   Applied: Low preset and 240 FPS are in the file. The game must be closed or it may overwrite them.)
-:skip_graphics
 
 rem G HUB DPI for the active profile's mouse (cafe uses G102/G203 LIGHTSYNC).
 set "DPI_LEVELS=1200,1600,2000,2400,3200"
@@ -105,19 +68,11 @@ timeout /t 3 /nobreak >nul
 start "" "%ProgramFiles%\LGHUB\lghub.exe"
 :skip_dpi
 
-rem Open each installer once its download has finished (waits up to 120s in total for the files to stop growing).
-echo Waiting for the installer downloads (Tracker, GitHub Desktop)...
-powershell -NoProfile -Command "$fs=@($env:TRACKER_INSTALLER,$env:GITHUB_INSTALLER);$p=@{};$sz=@{};for($i=0;$i -lt 120 -and $p.Count -lt $fs.Count;$i++){foreach($f in $fs){if($p[$f]){continue};if(Test-Path -LiteralPath $f){$n=(Get-Item -LiteralPath $f).Length;if($n -gt 0 -and $sz[$f] -eq $n){Start-Process -FilePath $f;$p[$f]=1}else{$sz[$f]=$n}}};Start-Sleep 1};if($p.Count -lt $fs.Count){exit 1}"
-if errorlevel 1 (echo   Some installers were not found in Downloads, run those yourself once downloaded.) else (echo   Installers opened.)
-
 echo.
 echo Next steps:
 echo   1. Click "Add to Chrome" on the Dark Reader tab.
 echo   2. Click "Add to Chrome" on the uBlock Origin Lite tab.
-echo   3. Check your Marvel Rivals stats on the RivalsData tab.
-echo   4. Check the maps on the Peni tab.
-echo   5. Check the RivalsData stats and RivalsMeta characters tabs.
-echo   6. Click through the installer windows that opened: Tracker and GitHub Desktop (if the cafe allows it).
+echo   3. Run Open-Installers.cmd to open the GitHub Desktop installer once it has downloaded.
 echo.
 echo The browser extensions install only after Chrome asks for your confirmation.
 pause
