@@ -15,6 +15,10 @@ One-click setup scripts for a gaming cafe PC. Each script edits the `set` lines 
 - start the Marvel Rivals Tracker download
 - set Marvel Rivals graphics to Low and a 240 FPS limit (patches `%LocalAppData%\Marvel\Saved\Config\Windows\GameUserSettings.ini`; keeps a `.bak`; skipped if the file is missing)
 
+## `Deadlock-Setup.cmd` (Deadlock only)
+
+- start the Blitz download (`https://blitz.gg/download/win`)
+
 ## `Open-Installers.cmd`
 
 Waits for the Tracker and GitHub Desktop installers in Downloads and opens them. Run it after the other two scripts have started their downloads.
