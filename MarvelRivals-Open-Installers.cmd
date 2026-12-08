@@ -1,6 +1,6 @@
 @echo off
 setlocal
-title Open Installers
+title Marvel Rivals Open Installers
 
 rem Opens the Marvel Rivals Tracker and GitHub Desktop installers from Downloads, if the cafe allows installing them.
 rem Run it after GamingCafe-Setup.cmd and MarvelRivals-Setup.cmd have started the downloads.

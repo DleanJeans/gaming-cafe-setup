@@ -19,6 +19,6 @@ One-click setup scripts for a gaming cafe PC. Each script edits the `set` lines 
 
 - start the Blitz download (`https://blitz.gg/download/win`) and open the installer once it has downloaded
 
-## `Open-Installers.cmd`
+## `MarvelRivals-Open-Installers.cmd`
 
 Waits for the Tracker and GitHub Desktop installers in Downloads and opens them. Run it after the other two scripts have started their downloads.

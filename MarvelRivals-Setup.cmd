@@ -31,7 +31,7 @@ start "" "%RIVALS_META%"
 start "" "%PENI_MAPS%"
 :pages_done
 
-rem Remove an older installer first so Open-Installers.cmd only sees the new download.
+rem Remove an older installer first so MarvelRivals-Open-Installers.cmd only sees the new download.
 set "TRACKER_INSTALLER=%USERPROFILE%\Downloads\Marvel Rivals Tracker - Installer.exe"
 if exist "%TRACKER_INSTALLER%" del "%TRACKER_INSTALLER%"
 echo Starting the official Marvel Rivals Tracker download...
@@ -59,5 +59,5 @@ echo Next steps:
 echo   1. Check your Marvel Rivals stats on the RivalsData tab.
 echo   2. Check the maps on the Peni tab.
 echo   3. Check the RivalsData stats and RivalsMeta characters tabs.
-echo   4. Run Open-Installers.cmd to open the Tracker installer once it has downloaded.
+echo   4. Run MarvelRivals-Open-Installers.cmd to open the Tracker installer once it has downloaded.
 pause
