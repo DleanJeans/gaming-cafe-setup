@@ -17,6 +17,7 @@ One-click setup scripts for a gaming cafe PC. Each script edits the `set` lines 
 
 ## `Deadlock-Setup.cmd` (Deadlock only)
 
+- link the shared Deadlock copy (`E:\Gamez\Deadlock`) into the MarvelRivals Steam library with a junction, and restore `appmanifest_1422450.acf` from the script's folder if it is there; run it before starting that Steam
 - start the Blitz download (`https://blitz.gg/download/win`) and open the installer once it has downloaded
 
 ## `MarvelRivals-Open-Installers.cmd`
