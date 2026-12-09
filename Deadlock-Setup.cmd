@@ -44,6 +44,22 @@ echo [Deadlock] Manifest copy failed, check the Steam path.
 :acf_done
 echo.
 
+rem Deadlock videos, opened as tabs in one Chrome window (default browser if Chrome is not found).
+set "DEADLOCK_VIDEO_1=https://www.youtube.com/watch?v=qdhDH57b-vw"
+set "DEADLOCK_VIDEO_2=https://www.youtube.com/watch?v=C3yn9SdVHZ8"
+set "CHROME=%ProgramFiles%\Google\Chrome\Application\chrome.exe"
+if not exist "%CHROME%" set "CHROME=%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe"
+if not exist "%CHROME%" set "CHROME=%LocalAppData%\Google\Chrome\Application\chrome.exe"
+echo Opening the Deadlock videos...
+if not exist "%CHROME%" goto :videos_nochrome
+start "" "%CHROME%" "%DEADLOCK_VIDEO_1%" "%DEADLOCK_VIDEO_2%"
+goto :videos_done
+:videos_nochrome
+start "" "%DEADLOCK_VIDEO_1%"
+start "" "%DEADLOCK_VIDEO_2%"
+:videos_done
+echo.
+
 rem Official Blitz Windows download.
 set "BLITZ=https://blitz.gg/download/win"
 
