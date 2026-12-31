@@ -15,7 +15,7 @@ One-click setup scripts for a gaming cafe PC. Each script edits the `set` lines 
 - start the Marvel Rivals Tracker download
 - set Marvel Rivals graphics to Low and a 240 FPS limit (patches `%LocalAppData%\Marvel\Saved\Config\Windows\GameUserSettings.ini`; keeps a `.bak`; skipped if the file is missing)
 
-## `Deadlock-Setup.cmd` (Deadlock only)
+## `TopCafe-Deadlock-Setup.cmd` (Deadlock only)
 
 - link the shared Deadlock copy (`E:\Gamez\Deadlock`) into the MarvelRivals Steam library with a junction, and restore `appmanifest_1422450.acf` from the script's folder if it is there; run it before starting that Steam
 - open two Deadlock videos in Chrome
