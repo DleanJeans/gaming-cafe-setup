@@ -2,15 +2,12 @@
 setlocal
 title Gaming Cafe Setup
 
-rem Shared setup for any game: Chrome extensions, GitHub Desktop, Windows settings and G HUB DPI.
-rem Game-specific setup lives in its own script (MarvelRivals-Setup.cmd); MarvelRivals-Open-Installers.cmd opens the downloaded installers.
+rem Shared setup for any game: Chrome extensions, Windows settings and G HUB DPI.
+rem Game-specific setup lives in its own script (MarvelRivals-Setup.cmd).
 
 rem Official Chrome Web Store listings.
 set "DARK_READER=https://chromewebstore.google.com/detail/dark-reader/eimadpbcbfnmbkopoojfekhnkhdbieeh?hl=en"
 set "UBLOCK_ORIGIN_LITE=https://chromewebstore.google.com/detail/ublock-origin-lite/ddkjiahejlhfcafbddmgiahcphecmpfh?hl=en"
-
-rem Official GitHub Desktop Windows download (starts the installer download).
-set "GITHUB_DESKTOP=https://central.github.com/deployments/desktop/desktop/latest/win32"
 
 set "CHROME=%ProgramFiles%\Google\Chrome\Application\chrome.exe"
 if not exist "%CHROME%" set "CHROME=%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe"
@@ -24,12 +21,6 @@ goto :pages_done
 start "" "%UBLOCK_ORIGIN_LITE%"
 start "" "%DARK_READER%"
 :pages_done
-
-rem Remove an older installer first so MarvelRivals-Open-Installers.cmd only sees the new download.
-set "GITHUB_INSTALLER=%USERPROFILE%\Downloads\GitHubDesktopSetup-x64.exe"
-if exist "%GITHUB_INSTALLER%" del "%GITHUB_INSTALLER%"
-echo Starting the GitHub Desktop download...
-start "" "%GITHUB_DESKTOP%"
 
 rem Windows pointer speed: 1-20 on the Settings slider (default 10).
 set "MOUSE_SPEED=5"
@@ -72,7 +63,6 @@ echo.
 echo Next steps:
 echo   1. Click "Add to Chrome" on the Dark Reader tab.
 echo   2. Click "Add to Chrome" on the uBlock Origin Lite tab.
-echo   3. Run MarvelRivals-Open-Installers.cmd to open the GitHub Desktop installer once it has downloaded.
 echo.
 echo The browser extensions install only after Chrome asks for your confirmation.
 pause
