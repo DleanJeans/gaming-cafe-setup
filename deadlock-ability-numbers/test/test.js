@@ -42,21 +42,30 @@ function world({ topBar = true, tooltips = true } = {}) {
 	const spirit = new P(new P(new P(hud, 'hudActivePlayerStats'), 'spiritContainer'), '', 'statNumber', '10');
 	const manager = new P(hud, 'TooltipManager');
 
-	const state = { melee: '62', perKill: '+3%', flip: false, glitch: false, live: 0 };
+	const state = { closeDelay: 0, flashes: 0, melee: '62', perKill: '+3%', flip: false, glitch: false, live: 0 };
 	const at = (d, f) => jobs.push({ t: now + d, f });
 	const prop = (box, cls, value, shown = true) => {
 		const p = new P(box, cls && 'AbilityProperty_' + cls, cls); p.visible = shown;
 		new P(p, '', 'BaseValue', '0'); new P(p, '', 'CurrentValue', value);
 	};
-	let tip = null;
-	const show = (icon, token, slot) => {
-		events.push({ token, slot, hidden: manager.style.opacity === '0' });
+	const token = vm.runInNewContext('(' + /function token\(str\) \{[\s\S]*?\n\t\}/.exec(src('ability_numbers.js'))[0] + ')');
+	const order = JSON.parse(src('heroes.json')).hero_drifter.slice(1).map(a => token(a));
+	let tip = null, hear = () => {};
+	const look = () => { // would the player see a tooltip the mod opened?
+		if (tip && tip.cls.has('TooltipVisible') && tip.target.id === 'AbilityNumbersAnchor' &&
+			tip.style.opacity !== '0' && manager.style.opacity !== '0') state.flashes++;
+	};
+	const show = (icon, tok, slot) => {
+		events.push({ token: tok, slot, hidden: manager.style.opacity === '0' });
 		if (!tooltips) return;
 		tip = tip || new P(manager, '', 'abilityDetailsTooltip');
+		tip.target = icon;
+		tip.GetTooltipTarget = () => tip.target;
 		tip.cls.add('TooltipVisible');
+		hear();
 		at(0.08, () => { // the numbers arrive a little later than the tooltip
 			tip.kids = [];
-			const n = icons.indexOf(icon) + 1;
+			const n = order.indexOf(tok) + 1;
 			new P(tip, '', 'AbilityName', n === 1 ? 'Rend' : 'Ability ' + n);
 			const block = new P(tip, '', 'AbilityPropertiesBlock');
 			const main = new P(block, 'PromotedPropertiesContainer'), basic = new P(block, 'BasicPropertiesContainer');
@@ -75,9 +84,10 @@ function world({ topBar = true, tooltips = true } = {}) {
 	const api = self => ({
 		GetContextPanel: () => self, BImageFileExists: f => f.endsWith(`an_live_${state.live}.vxml`), Msg: m => msgs.push(m), Schedule: at, Localize: k => names[k.slice(1)] || k,
 		CreatePanel: (type, parent, id) => new P(parent, id),
+		RegisterForUnhandledEvent: (e, f) => { assert.equal(e, 'TooltipVisible'); hear = f; },
 		DispatchEvent: (e, icon, token, slot) => {
 			if (e === 'CitadelShowAbilityDetailsTooltip') show(icon, token, slot);
-			else if (e === 'CitadelHideAbilityDetailsTooltip') { if (tip) tip.cls.delete('TooltipVisible'); }
+			else if (e === 'CitadelHideAbilityDetailsTooltip') { at(state.closeDelay, () => { if (tip) tip.cls.delete('TooltipVisible'); }); }
 			else throw new Error('unknown event ' + e);
 		}
 	});
@@ -88,7 +98,7 @@ function world({ topBar = true, tooltips = true } = {}) {
 		for (;;) {
 			jobs.sort((a, b) => a.t - b.t);
 			if (!jobs.length || jobs[0].t > end) break;
-			const j = jobs.shift(); now = j.t; j.f();
+			const j = jobs.shift(); now = j.t; j.f(); look();
 		}
 		now = end;
 	};
@@ -96,7 +106,7 @@ function world({ topBar = true, tooltips = true } = {}) {
 	const strip = i => layer().FindChild('Numbers' + i);
 	const on = p => p.style.visibility !== 'collapse';
 	const shown = i => strip(i).FindChild('Lines').kids.filter(on).map(r => r.kids.filter(on).map(l => l.text + ' ' + l.style.backgroundColor));
-	return { run, shown, strip, layer, icons, events, msgs, manager, container, state, hud, loaded, pips, spirit, P };
+	return { run, shown, strip, layer, icons, events, msgs, manager, container, state, hud, loaded, pips, spirit, hover: i => show(icons[i], order[i], 7), tip: () => tip, P };
 }
 
 const tests = {
@@ -111,6 +121,22 @@ const tests = {
 		assert.ok(w.events.length >= 4 && w.events.every(e => e.hidden && e.slot === 7));
 		w.container.cls.add('gShopOpen'); w.run(2);
 		assert.equal(w.manager.style.opacity, '1');
+	},
+	'never flashes, even when the game closes the tooltip late'() {
+		const w = world(); w.state.closeDelay = 0.6; w.run(60);
+		assert.ok(w.events.length > 10);
+		assert.equal(w.state.flashes, 0);
+	},
+	'a tooltip the player opens is shown at once, and hidden again for the mod'() {
+		const w = world(); w.run(8);
+		w.container.cls.add('gDetailView'); w.run(1); // holding Alt
+		assert.equal(w.tip().style.opacity, '0');
+		w.hover(0);
+		assert.equal(w.tip().style.opacity, null);
+		assert.equal(w.manager.style.opacity, '1');
+		w.tip().cls.delete('TooltipVisible'); w.container.cls.delete('gDetailView'); w.run(20);
+		assert.equal(w.tip().style.opacity, '0');
+		assert.equal(w.state.flashes, 0);
 	},
 	'numbers follow changes, and a 0 is hidden'() {
 		const w = world(); w.run(8);

@@ -38,10 +38,11 @@
 		'spiritContainer', 'maxHealthContainer'];
 	var MAX_FAILURES = 20;     // consecutive failed reads before slowing down
 	var BACKOFF_SECONDS = 15;
-	var LAYER_ID = 'AbilityNumbersLayer';
+	var LAYER_ID = 'AbilityNumbersLayer', ANCHOR_ID = 'AbilityNumbersAnchor';
 
 	var ctx = $.GetContextPanel();
 	var hud = null, hero = '', cache = [null, null, null, null], pending = ['', '', '', ''], next = 0, failures = 0, logged = {};
+	var probing = false;
 	var dirty = [], idle = 0, seen = [], seenStats = null, statsPause = 0;
 
 	function ok(p) { return !!p && (!p.IsValid || p.IsValid()); }
@@ -147,21 +148,45 @@
 	// Is a tooltip the player opened on screen?
 	function tooltipOpen(manager) { return byClass(manager, 'TooltipVisible').length > 0; }
 
+	// The mod opens tooltips from its own anchor panel, which tells them apart from the player's.
+	function isMine(tooltip) {
+		var target = null;
+		try { target = tooltip.GetTooltipTarget(); } catch (e) { logOnce('no tooltip target: ' + e); }
+		return ok(target) ? target.id === ANCHOR_ID : probing;
+	}
+
+	// Ability tooltips stay transparent unless the player opened them, however late the game closes one of ours.
+	function guard() {
+		byClass(byId(hud, 'TooltipManager'), 'abilityDetailsTooltip').forEach(function (t) {
+			var want = has(t, 'TooltipVisible') && !isMine(t) ? 'shown' : 'hidden';
+			if (t.GetAttributeString('an_guard', '') === want) return;
+			t.SetAttributeString('an_guard', want);
+			t.style.opacity = want === 'shown' ? null : '0'; // null: back to the game's own style
+		});
+	}
+
 	// Opens the tooltip invisibly, calls done(values or null) once it has been read and closed.
-	function probe(icon, ability, slot, done) {
+	function probe(anchor, ability, slot, done) {
 		var manager = byId(hud, 'TooltipManager');
 		if (!manager) { logOnce('no TooltipManager'); return done(null); }
 		var want = norm($.Localize('#' + ability)), ticks = 0, last = '', same = 0;
 		if (want === norm('#' + ability) || want === norm(ability)) want = ''; // no translation: cannot check the name
 
 		function finish(values) {
-			try { $.DispatchEvent('CitadelHideAbilityDetailsTooltip', icon); } catch (e) { logOnce('hide failed: ' + e); }
-			// Stay invisible until the tooltip's 0.1 s fade-out is over.
-			$.Schedule(0.2, function () { if (ok(manager)) manager.style.opacity = '1'; done(values); });
+			try { $.DispatchEvent('CitadelHideAbilityDetailsTooltip', anchor); } catch (e) { logOnce('hide failed: ' + e); }
+			// guard() hides the tooltip itself. Hiding the manager too covers a tooltip the game has only just
+			// created, so after a failed read wait longer in case one still turns up.
+			$.Schedule(values ? 0.2 : 1, function () {
+				try { guard(); } catch (e) { logOnce('hiding failed: ' + e); }
+				probing = false;
+				if (ok(manager)) manager.style.opacity = '1';
+				done(values);
+			});
 		}
 		function poll() {
-			if (!ok(manager) || !ok(icon)) return finish(null);
+			if (!ok(manager) || !ok(anchor)) return finish(null);
 			try {
+				guard();
 				var all = byClass(manager, 'abilityDetailsTooltip');
 				for (var i = 0; i < all.length; i++) {
 					var names = byClass(all[i], 'AbilityName');
@@ -178,8 +203,9 @@
 			$.Schedule(TICK, poll);
 		}
 
+		probing = true;
 		manager.style.opacity = '0';
-		try { $.DispatchEvent('CitadelShowAbilityDetailsTooltip', icon, token(ability), slot); }
+		try { $.DispatchEvent('CitadelShowAbilityDetailsTooltip', anchor, token(ability), slot); }
 		catch (e) { logOnce('show failed: ' + e); return finish(null); }
 		$.Schedule(TICK, poll);
 	}
@@ -216,6 +242,9 @@
 		layer.style.width = '100%';
 		layer.style.height = '100%';
 		layer.style.overflow = 'noclip';
+		var anchor = panel('Panel', layer, ANCHOR_ID);
+		anchor.style.width = '1px';
+		anchor.style.height = '1px';
 		for (var i = 0; i < 4; i++) {
 			var strip = panel('Panel', layer, 'Numbers' + i);
 			strip.style.width = STRIP_WIDTH + 'px';
@@ -368,7 +397,7 @@
 		if (index === next) next = (next + 1) % 4;
 		if (!icon) { logOnce('no icon ' + (index + 1)); return again(1); }
 		var filling = cache.indexOf(null) >= 0;
-		probe(icon, AN_HEROES[hero][index + 1], me.slot, function (values) {
+		probe(layerIn(container).FindChild(ANCHOR_ID), AN_HEROES[hero][index + 1], me.slot, function (values) {
 			if (values) {
 				failures = 0;
 				if (!accept(index, values)) { dirty.unshift(index); return again(0.1); } // read it again to confirm
@@ -413,6 +442,7 @@
 
 	function placeLoop() {
 		if (!ok(ctx) || replaced()) return;
+		try { if (findHud()) guard(); } catch (e) { logOnce('hiding failed: ' + e); }
 		try { place(); } catch (e) { logOnce('drawing failed: ' + e); }
 		$.Schedule(PLACE_SECONDS, placeLoop);
 	}
@@ -420,5 +450,13 @@
 	log('loaded ' + (AN_LIVE ? 'live copy ' + AN_LIVE : ''));
 	if (AN_LIVE) takeOver();
 	// Creating panels while the HUD is still loading can crash the game.
-	$.Schedule(AN_LIVE ? 0.5 : 3, function () { loop(); placeLoop(); watch(); });
+	$.Schedule(AN_LIVE ? 0.5 : 3, function () {
+		loop(); placeLoop(); watch();
+		// Reveals a tooltip the player opens at once, instead of at the next check.
+		try {
+			$.RegisterForUnhandledEvent('TooltipVisible', function () {
+				try { if (ok(ctx) && !replaced()) guard(); } catch (e) { logOnce('hiding failed: ' + e); }
+			});
+		} catch (e) { logOnce('no tooltip event: ' + e); }
+	});
 })();
