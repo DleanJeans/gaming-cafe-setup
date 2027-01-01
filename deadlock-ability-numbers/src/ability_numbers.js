@@ -49,11 +49,13 @@
 		prop_melee_resist: 'icons/properties/armor_melee', prop_invisible: 'hud/modifiers/icon_invisible'
 	};
 
-	// Sizes in HUD units. Icons are 99 apart.
-	var STRIP_WIDTH = 99, STRIP_HEIGHT = 140, GAP = 4;
+	// Sizes in HUD units. Icons are 99 apart. The strip is wider so that a long value is not squeezed.
+	var STRIP_WIDTH = 159, STRIP_HEIGHT = 140, GAP = 4;
 	var ICON_HEIGHT = [120, 140, 140, 120]; // the game raises icons 2 and 3 by 20
 	var MAIN_BOX = { font: '14px', height: '23px', icon: '11px' }, EXTRA_BOX = { font: '12px', height: '20px', icon: '10px' };
-	var LINE_CHARS = 5;        // two numbers share a line only if they are this short together
+	var ROW_WIDTH = 100;       // boxes share a row while they are estimated to fit in this
+	var CHAR_WIDTH = { '1': 0.5, '.': 0.3, ' ': 0.3, '%': 1.17, 'm': 1.05, '+': 0.45, '-': 0.45, '/': 0.5, 's': 0.6 }; // x font size
+	var DIGIT_WIDTH = 0.68;    // any other character
 
 	var TICK = 0.05;
 	var PROBE_TIMEOUT = 12;    // ticks to wait for the tooltip to fill in
@@ -133,6 +135,12 @@
 		return GRAY;
 	}
 
+	// 15.0m -> 15m, and long English units made short.
+	function shorten(text) {
+		return text.replace(/(\d)\.0+(?!\d)/, '$1').replace(/\s*\/\s*meter/i, '/m')
+			.replace(/max health/i, 'HP').replace(/of the boss' health/i, 'boss HP');
+	}
+
 	function iconOf(panel) {
 		for (var cls in SHOW_ICONS ? ICONS : {}) if (hasProp(panel, cls)) return ICONS[cls];
 		return '';
@@ -157,7 +165,7 @@
 		for (var i = 0, n = 0; i < panels.length && n < max; i++) {
 			if (!ok(panels[i]) || panels[i].visible === false) continue;
 			var labels = byClass(panels[i], 'CurrentValue');
-			var text = labels.length ? plain(labels[0].text).replace(/(\d)\.0+(?!\d)/, '$1') : ''; // 15.0m -> 15m
+			var text = labels.length ? shorten(plain(labels[0].text)) : '';
 			if (!/[1-9]/.test(text)) continue; // empty, or 0 until an upgrade is bought
 			if (isConstant(ability, panels[i], text)) continue;
 			out.push({ id: String(panels[i].id || ''), text: text, box: boxOf(panels[i]), icon: iconOf(panels[i]), extra: extra });
@@ -291,15 +299,27 @@
 		return layer;
 	}
 
-	// Splits the values into lines of one or two; main and extra values never share a line.
+	// Padding, margins, icon and text of one box, measured from a screenshot.
+	function widthOf(v) {
+		var size = v.extra ? EXTRA_BOX : MAIN_BOX, em = 0;
+		for (var i = 0; i < v.text.length; i++) em += CHAR_WIDTH[v.text[i]] || DIGIT_WIDTH;
+		return 8 + (v.icon ? parseInt(size.icon, 10) + 2 : 0) + em * parseInt(size.font, 10);
+	}
+
+	// Puts each value in the latest row with room for it, which keeps the order close to the tooltip's. Main and extra values, which differ in size, never share one.
 	function linesOf(values) {
-		var lines = [];
+		var rows = [];
 		values.forEach(function (v) {
-			var line = lines[lines.length - 1];
-			if (line && line.length === 1 && line[0].extra === v.extra && line[0].text.length + v.text.length <= LINE_CHARS) line.push(v);
-			else lines.push([v]);
+			var width = widthOf(v);
+			for (var i = rows.length - 1; i >= 0; i--) {
+				if (rows[i].extra !== v.extra || rows[i].width + width > ROW_WIDTH) continue;
+				rows[i].width += width;
+				rows[i].line.push(v);
+				return;
+			}
+			rows.push({ extra: v.extra, width: width, line: [v] });
 		});
-		return lines;
+		return rows.map(function (r) { return r.line; });
 	}
 
 	function draw(strip, values) {

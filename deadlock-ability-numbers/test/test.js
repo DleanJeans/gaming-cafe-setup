@@ -71,6 +71,10 @@ function world({ topBar = true, tooltips = true } = {}) {
 			const main = new P(block, 'PromotedPropertiesContainer'), basic = new P(block, 'BasicPropertiesContainer');
 			if (n === 3) return [['prop_damage', '15%'], ['prop_distance', '20m'], ['prop_bullet_damage', state.perKill], ['prop_healing', '24%'], ['', '+300']].forEach(b => prop(main, ...b));
 			if (n === 4) return ['15.0m', '+2m', '1200.5'].forEach(v => prop(main, '', v));
+			if (n === 2 && state.many) {
+				state.many.forEach(v => prop(v[2] ? basic : main, v[0], v[1]));
+				return;
+			}
 			if (n !== 1) return prop(main, '', String(n * 100));
 			if (state.glitch) { state.glitch = false; return prop(main, '', '777'); } // once: another ability's numbers
 			const both = [['prop_tech_damage', '40'], ['prop_melee_damage', state.melee]];
@@ -168,8 +172,8 @@ const tests = {
 	},
 	'long sets wrap'() {
 		const w = world(), c = ' #4a4a4a'; w.run(8);
-		assert.deepEqual(w.shown(2), [['15%' + c], ['24%' + c], ['+300' + c]]);
-		assert.deepEqual(w.shown(3), [['15m' + c], ['+2m' + c], ['1200.5' + c]]);
+		assert.deepEqual(w.shown(2), [['15%' + c], ['24%' + c, '+300' + c]]);
+		assert.deepEqual(w.shown(3), [['15m' + c, '+2m' + c], ['1200.5' + c]]);
 	},
 	'fixed numbers are hidden, but appear if they ever change'() {
 		const w = world(); w.run(8);
@@ -188,11 +192,20 @@ const tests = {
 		const h = new Set([0, 1, 2, 3].flatMap(i => w.strip(i).all().filter(l => l.text).map(l => l.style.fontSize + '/' + l.style.height)));
 		assert.deepEqual([...h].sort(), ['12px/20px', '14px/23px']);
 	},
+	'rows are filled as far as the width allows (screenshot cases)'() {
+		const rows = many => { const w = world(); w.state.many = many; w.run(8); return w.shown(1).map(r => r.map(t => t.split(' #')[0])); };
+		const sp = 'prop_tech_damage', dur = 'prop_duration';
+		assert.deepEqual(rows([[sp, '115'], [sp, '172'], [dur, '10s', 1], [dur, '1.5s', 1]]), [['115', '172'], ['10s', '1.5s']]);
+		assert.deepEqual(rows([[sp, '222'], [sp, '16.5 / meter'], ['prop_charge_cooldown', '1s'], ['', '25%', 1], ['', '+55%', 1]]),
+			[['222', '1s'], ['16.5/m'], ['25%', '+55%']]);
+		assert.deepEqual(rows([['prop_cooldown', '14.2s'], [sp, '282'], ['prop_melee_damage', '70'], ['', '1.3s', 1], ['', '10% Max Health', 1]]),
+			[['14.2s'], ['282', '70'], ['1.3s', '10% HP']]);
+	},
 	'nothing is added to the icon slots, and numbers sit centred above the icons'() {
 		const w = world(); w.run(8);
 		assert.ok(w.icons.every(i => i.kids.length === 3));
 		// slot bottom 220.5, icon 120 (140 when raised) at 90%, gap 4, strip 140
-		assert.deepEqual([0, 1, 2, 3].map(i => w.strip(i).style.position), ['0px -31px 0px', '99px -49px 0px', '198px -49px 0px', '297px -31px 0px']);
+		assert.deepEqual([0, 1, 2, 3].map(i => w.strip(i).style.position), ['-30px -31px 0px', '69px -49px 0px', '168px -49px 0px', '267px -31px 0px']);
 	},
 	'keeps its order when the tooltip lists the numbers differently, even if one changes'() {
 		const w = world(); w.run(8);
