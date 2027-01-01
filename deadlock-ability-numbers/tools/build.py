@@ -9,12 +9,15 @@ import panorama
 
 root = pathlib.Path(__file__).resolve().parent.parent
 layout = (root / "vanilla/hud_ability_interrupt.xml").read_text(encoding="utf-8")
-heroes = " ".join((root / "src/heroes.json").read_text(encoding="utf-8").split())
+
+
+def data(name):
+    return " ".join((root / f"src/{name}.json").read_text(encoding="utf-8").split())
 
 
 def script(live):
     code = (root / "src/ability_numbers.js").read_text(encoding="utf-8")
-    return f"var AN_HEROES = {heroes};\nvar AN_LIVE = {live};\n{code}".encode()
+    return f"var AN_HEROES = {data('heroes')};\nvar AN_CONSTANTS = {data('constants')};\nvar AN_LIVE = {live};\n{code}".encode()
 
 
 def include(name):

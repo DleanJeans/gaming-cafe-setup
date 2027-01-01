@@ -40,7 +40,7 @@ function world({ topBar = true, tooltips = true } = {}) {
 		{ actualxoffset: 198 * (i - 1), actuallayoutwidth: 198, actuallayoutheight: 441, actualuiscale_y: 1.8 }));
 	const manager = new P(hud, 'TooltipManager');
 
-	const state = { melee: '62', flip: false, glitch: false, live: 0 };
+	const state = { melee: '62', perKill: '+3%', flip: false, glitch: false, live: 0 };
 	const at = (d, f) => jobs.push({ t: now + d, f });
 	const prop = (box, cls, value, shown = true) => {
 		const p = new P(box, cls && 'AbilityProperty_' + cls, cls); p.visible = shown;
@@ -58,7 +58,7 @@ function world({ topBar = true, tooltips = true } = {}) {
 			new P(tip, '', 'AbilityName', n === 1 ? 'Rend' : 'Ability ' + n);
 			const block = new P(tip, '', 'AbilityPropertiesBlock');
 			const main = new P(block, 'PromotedPropertiesContainer'), basic = new P(block, 'BasicPropertiesContainer');
-			if (n === 3) return ['15%', '20m', '+3%'].forEach(v => prop(main, '', v));
+			if (n === 3) return [['prop_damage', '15%'], ['prop_distance', '20m'], ['prop_bullet_damage', state.perKill], ['prop_healing', '24%'], ['', '+300']].forEach(b => prop(main, ...b));
 			if (n === 4) return ['15.0m', '+2m', '1200.5'].forEach(v => prop(main, '', v));
 			if (n !== 1) return prop(main, '', String(n * 100));
 			if (state.glitch) { state.glitch = false; return prop(main, '', '777'); } // once: another ability's numbers
@@ -79,7 +79,7 @@ function world({ topBar = true, tooltips = true } = {}) {
 			else throw new Error('unknown event ' + e);
 		}
 	});
-	const start = (self, live) => vm.runInNewContext(`var AN_HEROES = ${src('heroes.json')}; var AN_LIVE = ${live};\n` + src('ability_numbers.js'), { $: api(self) });
+	const start = (self, live) => vm.runInNewContext(`var AN_HEROES = ${src('heroes.json')}; var AN_CONSTANTS = ${src('constants.json')}; var AN_LIVE = ${live};\n` + src('ability_numbers.js'), { $: api(self) });
 	start(ctx, 0);
 	const run = seconds => {
 		const end = now + seconds;
@@ -139,8 +139,19 @@ const tests = {
 	},
 	'long sets wrap'() {
 		const w = world(), c = ' #4a4a4a'; w.run(8);
-		assert.deepEqual(w.shown(2), [['15%' + c, '20m' + c], ['+3%' + c]]);
+		assert.deepEqual(w.shown(2), [['15%' + c, '24%' + c], ['+300' + c]]);
 		assert.deepEqual(w.shown(3), [['15m' + c, '+2m' + c], ['1200.5' + c]]);
+	},
+	'fixed numbers are hidden, but appear if they ever change'() {
+		const w = world(); w.run(8);
+		assert.ok(!/20m|3%/.test(JSON.stringify(w.shown(2))));
+		w.state.perKill = '+4%'; w.run(12);
+		assert.ok(JSON.stringify(w.shown(2)).includes('+4% #b8690f'));
+	},
+	'every box of a kind has the same height'() {
+		const w = world(); w.run(8);
+		const h = new Set([0, 1, 2, 3].flatMap(i => w.strip(i).all().filter(l => l.text).map(l => l.style.fontSize + '/' + l.style.height)));
+		assert.deepEqual([...h].sort(), ['13px/21px', '16px/25px']);
 	},
 	'nothing is added to the icon slots, and numbers sit centred above the icons'() {
 		const w = world(); w.run(8);

@@ -4,6 +4,8 @@ HUD mod that shows each ability's live numbers above its icon, copied from the g
 white text in small boxes: purple for spirit, orange for melee and weapon damage, gray for the rest. Hidden while
 Alt, the scoreboard or the shop is open.
 
+Numbers that no item, stat or upgrade can change are left out (`HIDE_CONSTANT` in `src/ability_numbers.js`).
+
 Confirmed showing numbers in the real game. The tests use a stand-in HUD.
 
 ## Install
@@ -40,7 +42,8 @@ node test/test.js
 ```
 
 After a game update that adds a hero or changes a hero's abilities, run `tools/gen_heroes.py` on the new
-`scripts/heroes.vdata`. If the update changes `hud_ability_interrupt.xml`, replace the copy in `vanilla/`.
+`scripts/heroes.vdata`, then `tools/gen_constants.py` on `scripts/abilities.vdata`. Run the second one after balance
+changes too. If the update changes `hud_ability_interrupt.xml`, replace the copy in `vanilla/`.
 
 ### Hot reload
 

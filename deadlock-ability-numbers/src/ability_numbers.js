@@ -4,14 +4,15 @@
 // now and then the tooltip is opened invisibly for one ability, its numbers are copied, and it is closed.
 // Upgrades, spirit power and items are therefore already included.
 //
-// AN_HEROES (hero class name -> [hero id, ability 1..4]) and AN_LIVE
-// (0, or the hot-reload number) are put in front of this file by tools/build.py.
+// AN_HEROES (hero class name -> [hero id, ability 1..4]), AN_CONSTANTS (see tools/gen_constants.py) and
+// AN_LIVE (0, or the hot-reload number) are put in front of this file by tools/build.py.
 (function () {
 	'use strict';
 
 	// ---------- settings ----------
 	var MAX_MAIN = 3;          // highlighted tooltip boxes to show (e.g. 40 and 62)
 	var MAX_EXTRA = 2;         // smaller tooltip lines to show below them (e.g. 8m close range)
+	var HIDE_CONSTANT = true;  // leave out numbers that no item, stat or upgrade can change
 	var REFRESH_SECONDS = 1.5; // one ability is re-read every this many seconds
 	var DEBUG = true;          // log to the console (launch option -condebug writes game/citadel/console.log)
 
@@ -24,6 +25,7 @@
 	// Sizes in HUD units. Icons are 99 apart.
 	var STRIP_WIDTH = 99, STRIP_HEIGHT = 100, GAP = 4;
 	var ICON_HEIGHT = [120, 140, 140, 120]; // the game raises icons 2 and 3 by 20
+	var MAIN_BOX = { font: '16px', height: '25px' }, EXTRA_BOX = { font: '13px', height: '21px' };
 	var LINE_CHARS = 7;        // two numbers share a line only if they are this short together
 
 	var TICK = 0.05;
@@ -91,29 +93,46 @@
 	}
 
 	// ---------- reading the tooltip ----------
+	function hasProp(panel, cls) { return has(panel, cls) || byClass(panel, cls).length > 0; }
+
 	function boxOf(panel) {
-		for (var cls in BOXES) if (has(panel, cls) || byClass(panel, cls).length) return BOXES[cls];
+		for (var cls in BOXES) if (hasProp(panel, cls)) return BOXES[cls];
 		return GRAY;
 	}
 
-	function readValues(container, max, out, extra) {
+	// Hidden only while it shows exactly the known fixed value, so a number that does change after all appears.
+	function isConstant(ability, panel, text) {
+		var known = HIDE_CONSTANT && AN_CONSTANTS[ability], value = parseFloat(text.replace(/[^\d.]/g, ''));
+		for (var cls in known || {}) {
+			if (!hasProp(panel, 'prop_' + cls)) continue;
+			for (var i = 0; i < known[cls].length; i++) {
+				if (known[cls][i].indexOf(value) < 1) continue;
+				logOnce(ability + ': hiding fixed ' + known[cls][i][0] + ' ' + text);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	function readValues(ability, container, max, out, extra) {
 		var panels = ok(container) ? container.Children() || [] : [];
 		for (var i = 0, n = 0; i < panels.length && n < max; i++) {
 			if (!ok(panels[i]) || panels[i].visible === false) continue;
 			var labels = byClass(panels[i], 'CurrentValue');
 			var text = labels.length ? plain(labels[0].text).replace(/(\d)\.0+(?!\d)/, '$1') : ''; // 15.0m -> 15m
 			if (!/[1-9]/.test(text)) continue; // empty, or 0 until an upgrade is bought
+			if (isConstant(ability, panels[i], text)) continue;
 			out.push({ id: String(panels[i].id || ''), text: text, box: boxOf(panels[i]), extra: extra });
 			n++;
 		}
 	}
 
-	function readDetails(details) {
+	function readDetails(ability, details) {
 		var main = [], extra = [];
 		byClass(details, 'AbilityPropertiesBlock').forEach(function (block) {
 			if (block.visible === false) return;
-			readValues(byId(block, 'PromotedPropertiesContainer'), MAX_MAIN - main.length, main, false);
-			readValues(byId(block, 'BasicPropertiesContainer'), MAX_EXTRA - extra.length, extra, true);
+			readValues(ability, byId(block, 'PromotedPropertiesContainer'), MAX_MAIN - main.length, main, false);
+			readValues(ability, byId(block, 'BasicPropertiesContainer'), MAX_EXTRA - extra.length, extra, true);
 		});
 		return main.concat(extra);
 	}
@@ -143,7 +162,7 @@
 					var names = byClass(all[i], 'AbilityName');
 					var shown = names.length ? norm(names[0].text) : '';
 					if (!shown || (want && shown !== want) || (!want && !has(all[i], 'TooltipVisible'))) continue;
-					var values = readDetails(all[i]), now = JSON.stringify(values);
+					var values = readDetails(ability, all[i]), now = JSON.stringify(values);
 					same = now === last ? same + 1 : 1;
 					last = now;
 					if (same >= STABLE_READS) return finish(values);
@@ -237,6 +256,8 @@
 				l.style.padding = '1px 5px';
 				l.style.margin = '1px';
 				l.style.borderRadius = '4px';
+				l.style.whiteSpace = 'nowrap';
+				l.style.textOverflow = 'clip';
 			}
 			for (var j = 0; j < row.GetChildCount(); j++) {
 				var label = row.GetChild(j), v = line[j];
@@ -244,7 +265,9 @@
 				if (!v) continue;
 				label.text = v.text;
 				label.style.backgroundColor = v.box;
-				label.style.fontSize = v.extra ? '13px' : '16px';
+				// % and + make the game's text line taller, so the height is fixed instead of following the text.
+				label.style.fontSize = (v.extra ? EXTRA_BOX : MAIN_BOX).font;
+				label.style.height = (v.extra ? EXTRA_BOX : MAIN_BOX).height;
 			}
 		}
 	}
