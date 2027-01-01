@@ -78,17 +78,17 @@ def resource(blocks, kind):
     return struct.pack("<IHHII", at + len(body), 12, kind, 8, len(blocks)) + table + body
 
 
-def edit_info(path, source, label, version):
+def edit_info(path, source, label, version, compiler="CompilePanorama"):
     dep = lambda name, crc, optional: {
         "m_RelativeFilename": name, "m_SearchPath": "citadel_addons/ability-numbers", "m_nFileCRC": U32(crc),
         "m_bOptional": optional, "m_bFileExists": not optional, "m_bIsGameFile": False}
-    special = lambda s, v: {"m_String": s, "m_CompilerIdentifier": "CompilePanorama", "m_nFingerprint": U32(v), "m_nUserData": U32(0)}
+    special = lambda s, v: {"m_String": s, "m_CompilerIdentifier": compiler, "m_nFingerprint": U32(v), "m_nUserData": U32(0)}
     return kv3({
         "m_InputDependencies": [dep(path, zlib.crc32(source), False)],
         "m_AdditionalInputDependencies": [],
         "m_ArgumentDependencies": [{"m_ParameterName": "___OverrideInputData___", "m_ParameterType": "BinaryBlobArg",
                                     "m_nFingerprint": U32(0), "m_nFingerprintDefault": U32(0)}],
-        "m_SpecialDependencies": [special(f"Panorama {label} Compiler Version", version), special("Panorama Preprocessor Presence/Version", 0)],
+        "m_SpecialDependencies": [special(f"{label} Compiler Version", version), special("Panorama Preprocessor Presence/Version", 0)],
         "m_SpecialInputDependencies": [], "m_AdditionalRelatedFiles": [], "m_ChildResourceList": [], "m_WeakReferenceList": [],
         "m_SearchableUserData": {"IsChildResource": 0}, "m_SubassetReferences": None, "m_SubassetDefinitions": None})
 
@@ -135,12 +135,18 @@ def layout_ast(source):
         node["sourceLineColumn"] = n["pos"]
         return node
 
-    return {"m_AST": {"m_pRoot": wrap({"eType": "ROOT"}, [convert(k) for k in root["kids"]], True)}}
+    top = wrap({"eType": "ROOT"}, [convert(k) for k in root["kids"]], True)
+    top["sourceLineColumn"] = []
+    return {"m_AST": {"m_pRoot": top}}
 
 
 def compile_layout(path, source):
     data = struct.pack("<IH", zlib.crc32(source), 0)
-    return resource([(b"RED2", edit_info(path, source, "Layout", 14)), (b"DATA", data), (b"LaCo", kv3(layout_ast(source)))], 3)
+    return resource([(b"RED2", edit_info(path, source, "Panorama Layout", 14)), (b"DATA", data), (b"LaCo", kv3(layout_ast(source)))], 3)
+
+
+def compile_script(path, source):
+    return resource([(b"RED2", edit_info(path, source, "JavaScript", 4, "CompileJavaScript")), (b"DATA", source)], 4)
 
 
 def write_vpk(files):
