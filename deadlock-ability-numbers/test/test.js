@@ -105,8 +105,9 @@ function world({ topBar = true, tooltips = true } = {}) {
 	const layer = () => container.FindChild('AbilityNumbersLayer');
 	const strip = i => layer().FindChild('Numbers' + i);
 	const on = p => p.style.visibility !== 'collapse';
-	const shown = i => strip(i).FindChild('Lines').kids.filter(on).map(r => r.kids.filter(on).map(l => l.text + ' ' + l.style.backgroundColor));
-	return { run, shown, strip, layer, icons, events, msgs, manager, container, state, hud, loaded, pips, spirit, hover: i => show(icons[i], order[i], 7), tip: () => tip, P };
+	const shown = i => strip(i).FindChild('Lines').kids.filter(on).map(r => r.kids.filter(on).map(b => b.FindChild('Text').text + ' ' + b.style.backgroundColor));
+	const icon = (i, r, n) => { const k = strip(i).FindChild('Lines').kids[r].kids[n].FindChild('Icon'); return on(k) ? k.style.backgroundImage : ''; };
+	return { run, shown, icon, strip, layer, icons, events, msgs, manager, container, state, hud, loaded, pips, spirit, hover: i => show(icons[i], order[i], 7), tip: () => tip, P };
 }
 
 const tests = {
@@ -167,8 +168,8 @@ const tests = {
 	},
 	'long sets wrap'() {
 		const w = world(), c = ' #4a4a4a'; w.run(8);
-		assert.deepEqual(w.shown(2), [['15%' + c, '24%' + c], ['+300' + c]]);
-		assert.deepEqual(w.shown(3), [['15m' + c, '+2m' + c], ['1200.5' + c]]);
+		assert.deepEqual(w.shown(2), [['15%' + c], ['24%' + c], ['+300' + c]]);
+		assert.deepEqual(w.shown(3), [['15m' + c], ['+2m' + c], ['1200.5' + c]]);
 	},
 	'fixed numbers are hidden, but appear if they ever change'() {
 		const w = world(); w.run(8);
@@ -176,16 +177,22 @@ const tests = {
 		w.state.perKill = '+4%'; w.run(12);
 		assert.ok(JSON.stringify(w.shown(2)).includes('+4% #b8690f'));
 	},
+	'boxes carry the matching game icon, or none'() {
+		const w = world(); w.run(8);
+		const url = n => `url("s2r://panorama/images/icons/properties/${n}.vsvg")`;
+		assert.deepEqual([w.icon(0, 0, 0), w.icon(0, 0, 1), w.icon(0, 1, 0)], [url('spirit'), url('melee'), url('range')]);
+		assert.equal(w.icon(1, 0, 0), '');
+	},
 	'every box of a kind has the same height'() {
 		const w = world(); w.run(8);
 		const h = new Set([0, 1, 2, 3].flatMap(i => w.strip(i).all().filter(l => l.text).map(l => l.style.fontSize + '/' + l.style.height)));
-		assert.deepEqual([...h].sort(), ['13px/21px', '16px/25px']);
+		assert.deepEqual([...h].sort(), ['12px/20px', '14px/23px']);
 	},
 	'nothing is added to the icon slots, and numbers sit centred above the icons'() {
 		const w = world(); w.run(8);
 		assert.ok(w.icons.every(i => i.kids.length === 3));
-		// slot bottom 220.5, icon 120 (140 when raised) at 90%, gap 4, strip 100
-		assert.deepEqual([0, 1, 2, 3].map(i => w.strip(i).style.position), ['0px 9px 0px', '99px -9px 0px', '198px -9px 0px', '297px 9px 0px']);
+		// slot bottom 220.5, icon 120 (140 when raised) at 90%, gap 4, strip 140
+		assert.deepEqual([0, 1, 2, 3].map(i => w.strip(i).style.position), ['0px -31px 0px', '99px -49px 0px', '198px -49px 0px', '297px -31px 0px']);
 	},
 	'keeps its order when the tooltip lists the numbers differently, even if one changes'() {
 		const w = world(); w.run(8);

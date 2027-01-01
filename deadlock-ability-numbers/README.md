@@ -1,7 +1,7 @@
 # Deadlock Ability Numbers
 
 HUD mod that shows each ability's live numbers above its icon, copied from the game's own ability tooltip, as
-white text in small boxes: purple for spirit, orange for melee and weapon damage, gray for the rest. Hidden while
+white text in small boxes: purple for spirit, orange for melee and weapon damage, gray for the rest, each with the game's own icon (`SHOW_ICONS`). Hidden while
 Alt, the scoreboard or the shop is open.
 
 An upgrade, level or item change is re-read at once; otherwise each ability is re-read about every 7 seconds.

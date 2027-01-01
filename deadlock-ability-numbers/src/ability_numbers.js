@@ -22,11 +22,38 @@
 		prop_melee_damage: ORANGE, prop_bullet_damage: ORANGE
 	};
 
+	// The game's own tooltip icons (styles/ability_property_icons.css), in their white versions where there is one.
+	// The first class found on the property panel decides; anything else has no icon.
+	var SHOW_ICONS = true;
+	var ICONS = {
+		StatusEffectSilence: 'icons/properties/condition_silence', StatusEffectEMP: 'icons/properties/condition_silence',
+		StatusEffectStun: 'icons/properties/condition_stun', StatusEffectFreeze: 'icons/properties/condition_freeze',
+		StatusEffectBurn: 'icons/properties/condition_burn', StatusEffectSleep: 'icons/properties/condition_sleep',
+		StatusEffectDisarmed: 'icons/properties/condition_disarm', StatusEffectCurse: 'icons/properties/condition_curse',
+		StatusEffectImmobilize: 'icons/properties/condition_immobilize', StatusEffectTether: 'icons/properties/condition_chain',
+		StatusEffectDisplacement: 'icons/properties/condition_knockdown',
+		prop_tech_damage: 'icons/properties/spirit', prop_tech_power: 'icons/properties/spirit', prop_spirit: 'icons/properties/spirit',
+		prop_melee_damage: 'icons/properties/melee', prop_bullet_damage: 'icons/properties/damage_bullet',
+		prop_damage: 'icons/properties/damage_crit', prop_healing: 'icons/properties/heal',
+		prop_health: 'icons/properties/health', prop_combat_barrier: 'icons/properties/armor_alt',
+		prop_duration: 'icons/properties/duration', prop_cooldown: 'icons/properties/cooldown',
+		prop_charge_cooldown: 'icons/properties/recharge', prop_distance: 'icons/properties/range',
+		prop_range: 'upgrades/property_range', prop_radius: 'upgrades/property_range',
+		prop_slow: 'icons/properties/condition_slow', prop_stun: 'icons/properties/condition_stun',
+		prop_silence: 'icons/properties/condition_silence', prop_curse: 'icons/properties/condition_curse',
+		prop_move_speed: 'icons/properties/move_speed', prop_stamina_recovery: 'icons/properties/move_stamina_recharge',
+		prop_fire_rate: 'icons/properties/fire_rate', prop_clipsize: 'icons/properties/ammo_clip_size',
+		prop_reload_speed: 'icons/properties/ammo_reload',
+		prop_bullet_armor_up: 'icons/properties/armor_bullet', prop_bullet_armor_down: 'icons/properties/armor_bullet',
+		prop_tech_armor_up: 'icons/properties/armor_spirit', prop_tech_armor_down: 'icons/properties/armor_spirit',
+		prop_melee_resist: 'icons/properties/armor_melee', prop_invisible: 'hud/modifiers/icon_invisible'
+	};
+
 	// Sizes in HUD units. Icons are 99 apart.
-	var STRIP_WIDTH = 99, STRIP_HEIGHT = 100, GAP = 4;
+	var STRIP_WIDTH = 99, STRIP_HEIGHT = 140, GAP = 4;
 	var ICON_HEIGHT = [120, 140, 140, 120]; // the game raises icons 2 and 3 by 20
-	var MAIN_BOX = { font: '16px', height: '25px' }, EXTRA_BOX = { font: '13px', height: '21px' };
-	var LINE_CHARS = 7;        // two numbers share a line only if they are this short together
+	var MAIN_BOX = { font: '14px', height: '23px', icon: '11px' }, EXTRA_BOX = { font: '12px', height: '20px', icon: '10px' };
+	var LINE_CHARS = 5;        // two numbers share a line only if they are this short together
 
 	var TICK = 0.05;
 	var PROBE_TIMEOUT = 12;    // ticks to wait for the tooltip to fill in
@@ -106,6 +133,11 @@
 		return GRAY;
 	}
 
+	function iconOf(panel) {
+		for (var cls in SHOW_ICONS ? ICONS : {}) if (hasProp(panel, cls)) return ICONS[cls];
+		return '';
+	}
+
 	// Hidden only while it shows exactly the known fixed value, so a number that does change after all appears.
 	function isConstant(ability, panel, text) {
 		var known = HIDE_CONSTANT && AN_CONSTANTS[ability], value = parseFloat(text.replace(/[^\d.]/g, ''));
@@ -128,7 +160,7 @@
 			var text = labels.length ? plain(labels[0].text).replace(/(\d)\.0+(?!\d)/, '$1') : ''; // 15.0m -> 15m
 			if (!/[1-9]/.test(text)) continue; // empty, or 0 until an upgrade is bought
 			if (isConstant(ability, panels[i], text)) continue;
-			out.push({ id: String(panels[i].id || ''), text: text, box: boxOf(panels[i]), extra: extra });
+			out.push({ id: String(panels[i].id || ''), text: text, box: boxOf(panels[i]), icon: iconOf(panels[i]), extra: extra });
 			n++;
 		}
 	}
@@ -274,34 +306,49 @@
 		var key = JSON.stringify(values);
 		if (strip.GetAttributeString('an_key', '') === key) return;
 		strip.SetAttributeString('an_key', key);
-		var box = strip.FindChild('Lines'), lines = linesOf(values);
-		while (box.GetChildCount() < lines.length) {
-			var made = panel('Panel', box);
-			made.style.flowChildren = 'right';
-			made.style.horizontalAlign = 'center';
+		var rows = strip.FindChild('Lines'), lines = linesOf(values);
+		while (rows.GetChildCount() < lines.length) {
+			var added = panel('Panel', rows);
+			added.style.flowChildren = 'right';
+			added.style.horizontalAlign = 'center';
 		}
-		for (var i = 0; i < box.GetChildCount(); i++) {
-			var row = box.GetChild(i), line = lines[i] || [];
+		for (var i = 0; i < rows.GetChildCount(); i++) {
+			var row = rows.GetChild(i), line = lines[i] || [];
 			row.style.visibility = line.length ? 'visible' : 'collapse';
 			while (row.GetChildCount() < line.length) {
-				var l = panel('Label', row);
+				var made = panel('Panel', row);
+				made.style.flowChildren = 'right';
+				made.style.margin = '1px';
+				made.style.padding = '0px 3px';
+				made.style.borderRadius = '4px';
+				var image = panel('Panel', made, 'Icon');
+				image.style.verticalAlign = 'center';
+				image.style.marginRight = '2px';
+				image.style.backgroundSize = 'contain';
+				image.style.backgroundPosition = 'center';
+				image.style.backgroundRepeat = 'no-repeat';
+				image.style.washColor = '#ffffff';
+				var l = panel('Label', made, 'Text');
 				l.style.color = '#ffffff';
 				l.style.fontWeight = 'bold';
-				l.style.padding = '1px 5px';
-				l.style.margin = '1px';
-				l.style.borderRadius = '4px';
+				l.style.padding = '1px 0px';
 				l.style.whiteSpace = 'nowrap';
 				l.style.textOverflow = 'clip';
 			}
 			for (var j = 0; j < row.GetChildCount(); j++) {
-				var label = row.GetChild(j), v = line[j];
-				label.style.visibility = v ? 'visible' : 'collapse';
+				var box = row.GetChild(j), v = line[j];
+				box.style.visibility = v ? 'visible' : 'collapse';
 				if (!v) continue;
+				var size = v.extra ? EXTRA_BOX : MAIN_BOX, icon = box.FindChild('Icon'), label = box.FindChild('Text');
+				box.style.backgroundColor = v.box;
+				icon.style.visibility = v.icon ? 'visible' : 'collapse';
+				icon.style.width = size.icon;
+				icon.style.height = size.icon;
+				if (v.icon) icon.style.backgroundImage = 'url("s2r://panorama/images/' + v.icon + '.vsvg")';
 				label.text = v.text;
-				label.style.backgroundColor = v.box;
 				// % and + make the game's text line taller, so the height is fixed instead of following the text.
-				label.style.fontSize = (v.extra ? EXTRA_BOX : MAIN_BOX).font;
-				label.style.height = (v.extra ? EXTRA_BOX : MAIN_BOX).height;
+				label.style.fontSize = size.font;
+				label.style.height = size.height;
 			}
 		}
 	}
