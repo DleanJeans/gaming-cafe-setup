@@ -51,6 +51,8 @@ function world({ topBar = true, tooltips = true } = {}) {
 			new P(tip, '', 'AbilityName', n === 1 ? 'Rend' : 'Ability ' + n);
 			const block = new P(tip, '', 'AbilityPropertiesBlock');
 			const main = new P(block, 'PromotedPropertiesContainer'), basic = new P(block, 'BasicPropertiesContainer');
+			if (n === 3) return ['15%', '20m', '+3%'].forEach(v => prop(main, '', v));
+			if (n === 4) return ['15.0m', '+2m', '1200.5'].forEach(v => prop(main, '', v));
 			if (n !== 1) return prop(main, '', String(n * 100));
 			prop(main, 'prop_tech_damage', '40');
 			prop(main, 'prop_melee_damage', state.melee);
@@ -79,7 +81,7 @@ function world({ topBar = true, tooltips = true } = {}) {
 		now = end;
 	};
 	const shown = i => icons[i].FindChild('AbilityNumbersStrip').kids
-		.map(r => r.kids.filter(l => l.style.visibility !== 'collapse').map(l => l.text + ' ' + l.style.color));
+		.filter(r => r.style.visibility !== 'collapse').map(r => r.kids.filter(l => l.style.visibility !== 'collapse').map(l => l.text + ' ' + l.style.color));
 	return { run, shown, icons, events, msgs, manager, container, state, P };
 }
 
@@ -87,7 +89,7 @@ const tests = {
 	'Rend shows 40 purple, 62 orange and 8m'() {
 		const w = world(); w.run(8);
 		assert.deepEqual(w.shown(0), [['40 #c98bff', '62 #f0a030'], ['8m #ffefd7']]);
-		assert.deepEqual(w.shown(3), [['400 #ffefd7'], []]);
+		assert.deepEqual(w.shown(1), [['200 #ffefd7']]);
 		assert.ok(!w.msgs.some(m => /failed|error/.test(m)), w.msgs.join(''));
 	},
 	'tooltips are only opened invisibly, for the local player, and visibility is restored'() {
@@ -123,11 +125,17 @@ const tests = {
 		assert.equal(w.shown(0)[0].length, 2);
 		assert.ok(w.events.every(e => e.slot === 0));
 	},
+	'long sets wrap and the strip never outgrows the icon slot'() {
+		const w = world(), c = ' #ffefd7'; w.run(8);
+		assert.deepEqual(w.shown(2), [['15%' + c, '20m' + c], ['+3%' + c]]);
+		assert.deepEqual(w.shown(3), [['15m' + c, '+2m' + c], ['1200.5' + c]]);
+		w.icons.forEach(i => assert.ok(parseInt(i.FindChild('AbilityNumbersStrip').style.width, 10) <= 110));
+	},
 	'slows down when no tooltip ever appears'() {
 		const w = world({ tooltips: false }); w.run(60);
 		const n = w.events.length; w.run(60);
 		assert.ok(w.events.length - n <= 5, String(w.events.length - n));
-		assert.equal(w.shown(0)[0].length, 0);
+		assert.equal(w.shown(0).length, 0);
 	}
 };
 let failed = 0;

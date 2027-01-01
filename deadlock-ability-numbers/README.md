@@ -4,7 +4,7 @@ HUD mod that shows each ability's live numbers above its icon, copied from the g
 spirit damage in purple, melee and weapon damage in orange, healing in green, and smaller lines such as
 close range (`8m`) below. Hidden while Alt, the scoreboard or the shop is open.
 
-**Not yet tested in the real game.** The logic is tested against a stand-in HUD only.
+Confirmed showing numbers in the real game. The tests use a stand-in HUD.
 
 ## Install
 

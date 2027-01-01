@@ -21,6 +21,10 @@
 	];
 	var DEFAULT_COLOR = '#ffefd7';
 
+	// Icon slots grow to fit their contents, so anything wider than the icon pushes the other abilities away.
+	var STRIP_WIDTH = '108px'; // an icon slot is 110px wide
+	var LINE_CHARS = 7;        // two numbers share a line only if they are this short together
+
 	var TICK = 0.05;
 	var PROBE_TIMEOUT = 12;    // ticks to wait for the tooltip to fill in
 	var MAX_FAILURES = 20;     // consecutive failed reads before slowing down
@@ -94,7 +98,7 @@
 		for (var i = 0, n = 0; i < panels.length && n < max; i++) {
 			if (!ok(panels[i]) || panels[i].visible === false) continue;
 			var labels = byClass(panels[i], 'CurrentValue');
-			var text = labels.length ? plain(labels[0].text) : '';
+			var text = labels.length ? plain(labels[0].text).replace(/(\d)\.0+(?!\d)/, '$1') : ''; // 15.0m -> 15m
 			if (!/[1-9]/.test(text)) continue; // empty, or 0 until an upgrade is bought
 			out.push({ text: text, color: colorOf(panels[i]), extra: extra });
 			n++;
@@ -153,12 +157,32 @@
 	}
 
 	// ---------- drawing ----------
-	function row(strip, id) {
-		var r = $.CreatePanel('Panel', strip, id);
+	function row(strip) {
+		var r = $.CreatePanel('Panel', strip, '');
 		r.hittest = false;
 		r.style.flowChildren = 'right';
 		r.style.horizontalAlign = 'center';
 		return r;
+	}
+
+	function label(r) {
+		var l = $.CreatePanel('Label', r, '');
+		l.hittest = false;
+		l.style.fontWeight = 'bold';
+		l.style.margin = '0px 3px';
+		l.style.textShadow = '0px 0px 4px 4.0 #000000';
+		return l;
+	}
+
+	// Splits the values into lines of one or two; main and extra values never share a line.
+	function linesOf(values) {
+		var lines = [];
+		values.forEach(function (v) {
+			var line = lines[lines.length - 1];
+			if (line && line.length === 1 && line[0].extra === v.extra && line[0].text.length + v.text.length <= LINE_CHARS) line.push(v);
+			else lines.push([v]);
+		});
+		return lines;
 	}
 
 	function stripFor(icon, index) {
@@ -168,13 +192,12 @@
 		strip.hittest = false;
 		strip.hittestchildren = false;
 		strip.style.ignoreParentFlow = 'true';
+		strip.style.width = STRIP_WIDTH;
 		strip.style.flowChildren = 'down';
 		strip.style.horizontalAlign = 'center';
 		strip.style.verticalAlign = 'bottom';
 		strip.style.marginBottom = index === 1 || index === 2 ? '142px' : '122px'; // the game raises icons 2 and 3 by 20px
 		strip.style.zIndex = '5';
-		row(strip, 'Main');
-		row(strip, 'Extra');
 		return strip;
 	}
 
@@ -182,22 +205,21 @@
 		var strip = stripFor(icon, index), key = JSON.stringify(values);
 		if (strip.GetAttributeString('an_key', '') === key) return;
 		strip.SetAttributeString('an_key', key);
-		['Main', 'Extra'].forEach(function (id) {
-			var r = strip.FindChild(id), list = values.filter(function (v) { return v.extra === (id === 'Extra'); });
-			while (r.GetChildCount() < list.length) {
-				var made = $.CreatePanel('Label', r, '');
-				made.hittest = false;
-				made.style.fontWeight = 'bold';
-				made.style.fontSize = id === 'Main' ? '22px' : '17px';
-				made.style.margin = '0px 4px';
-				made.style.textShadow = '0px 0px 4px 4.0 #000000';
+		var lines = linesOf(values);
+		while (strip.GetChildCount() < lines.length) row(strip);
+		for (var i = 0; i < strip.GetChildCount(); i++) {
+			var r = strip.GetChild(i), line = lines[i] || [];
+			r.style.visibility = line.length ? 'visible' : 'collapse';
+			while (r.GetChildCount() < line.length) label(r);
+			for (var j = 0; j < r.GetChildCount(); j++) {
+				var l = r.GetChild(j), v = line[j];
+				l.style.visibility = v ? 'visible' : 'collapse';
+				if (!v) continue;
+				l.text = v.text;
+				l.style.color = v.color;
+				l.style.fontSize = v.extra ? '15px' : '18px';
 			}
-			for (var i = 0; i < r.GetChildCount(); i++) {
-				var label = r.GetChild(i), v = list[i];
-				label.style.visibility = v ? 'visible' : 'collapse';
-				if (v) { label.text = v.text; label.style.color = v.color; }
-			}
-		});
+		}
 	}
 
 	// Upgrade pips and costs use the same space while Alt, the scoreboard or the shop is open.
