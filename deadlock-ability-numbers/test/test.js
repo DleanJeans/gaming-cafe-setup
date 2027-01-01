@@ -5,9 +5,10 @@ const src = f => fs.readFileSync(path.join(__dirname, '../src', f), 'utf8');
 
 function world({ topBar = true, tooltips = true } = {}) {
 	let now = 0, jobs = [];
-	const events = [], msgs = [];
+	const events = [], msgs = [], loaded = [];
 	class P {
 		constructor(parent, id = '', cls = '', text = '') {
+			Object.assign(this, { actualxoffset: 0, actualyoffset: 0, actuallayoutwidth: 0, actuallayoutheight: 0, actualuiscale_y: 2 });
 			Object.assign(this, { parent, id, cls: new Set(cls.split(' ').filter(Boolean)), text, kids: [], style: {}, attrs: {}, visible: true });
 			if (parent) parent.kids.push(this);
 		}
@@ -23,6 +24,10 @@ function world({ topBar = true, tooltips = true } = {}) {
 		BHasClass(c) { return this.cls.has(c); }
 		GetAttributeString(k, d) { return k in this.attrs ? this.attrs[k] : d; }
 		SetAttributeString(k, v) { this.attrs[k] = v; }
+		GetAttributeInt(k, d) { return k in this.attrs ? this.attrs[k] : d; }
+		SetAttributeInt(k, v) { this.attrs[k] = v; }
+		DeleteAsync() { this.parent.kids.splice(this.parent.kids.indexOf(this), 1); }
+		BLoadLayout(url) { loaded.push(url); start(this, loaded.length); }
 	}
 	const hud = new P(null, 'Hud'), ctx = new P(hud, 'ability_interrupt_panel');
 	const bar = new P(hud, 'TopBar');
@@ -30,13 +35,15 @@ function world({ topBar = true, tooltips = true } = {}) {
 	new P(hud, 'crosshair', topBar ? '' : 'hero_drifter');
 	const container = new P(hud, 'AbilitiesContainer');
 	const abilities = new P(new P(container, 'hud_signature'), 'abilities');
-	const icons = [1, 2, 3, 4].map(i => new P(abilities, 'slot_signature_' + i));
+	// HUD scale 2, icons drawn at 90%: each slot is 198 x 441 real pixels
+	const icons = [1, 2, 3, 4].map(i => Object.assign(new P(abilities, 'slot_signature_' + i),
+		{ actualxoffset: 198 * (i - 1), actuallayoutwidth: 198, actuallayoutheight: 441, actualuiscale_y: 1.8 }));
 	const manager = new P(hud, 'TooltipManager');
 
-	const state = { melee: '62' };
+	const state = { melee: '62', flip: false, glitch: false, live: 0 };
 	const at = (d, f) => jobs.push({ t: now + d, f });
 	const prop = (box, cls, value, shown = true) => {
-		const p = new P(box, '', cls); p.visible = shown;
+		const p = new P(box, cls && 'AbilityProperty_' + cls, cls); p.visible = shown;
 		new P(p, '', 'BaseValue', '0'); new P(p, '', 'CurrentValue', value);
 	};
 	let tip = null;
@@ -54,23 +61,26 @@ function world({ topBar = true, tooltips = true } = {}) {
 			if (n === 3) return ['15%', '20m', '+3%'].forEach(v => prop(main, '', v));
 			if (n === 4) return ['15.0m', '+2m', '1200.5'].forEach(v => prop(main, '', v));
 			if (n !== 1) return prop(main, '', String(n * 100));
-			prop(main, 'prop_tech_damage', '40');
-			prop(main, 'prop_melee_damage', state.melee);
+			if (state.glitch) { state.glitch = false; return prop(main, '', '777'); } // once: another ability's numbers
+			const both = [['prop_tech_damage', '40'], ['prop_melee_damage', state.melee]];
+			if (state.flip) both.reverse();
+			both.forEach(b => prop(main, ...b));
 			prop(main, 'prop_healing', '999', false); // left over from another ability
 			prop(basic, 'prop_distance', '8<span class="PostfixValue">m</span>');
 		});
 	};
 	const names = { drifter_blood_blast: 'Rend', drifter_shadow_mark: 'Ability 2', ability_drifter_hunger: 'Ability 3', drifter_darkness: 'Ability 4' };
-	const $ = {
-		GetContextPanel: () => ctx, Msg: m => msgs.push(m), Schedule: at, Localize: k => names[k.slice(1)] || k,
+	const api = self => ({
+		GetContextPanel: () => self, BImageFileExists: f => f.endsWith(`an_live_${state.live}.vxml`), Msg: m => msgs.push(m), Schedule: at, Localize: k => names[k.slice(1)] || k,
 		CreatePanel: (type, parent, id) => new P(parent, id),
 		DispatchEvent: (e, icon, token, slot) => {
 			if (e === 'CitadelShowAbilityDetailsTooltip') show(icon, token, slot);
 			else if (e === 'CitadelHideAbilityDetailsTooltip') { if (tip) tip.cls.delete('TooltipVisible'); }
 			else throw new Error('unknown event ' + e);
 		}
-	};
-	vm.runInNewContext(`var AN_HEROES = ${src('heroes.json')};\n` + src('ability_numbers.js'), { $ });
+	});
+	const start = (self, live) => vm.runInNewContext(`var AN_HEROES = ${src('heroes.json')}; var AN_LIVE = ${live};\n` + src('ability_numbers.js'), { $: api(self) });
+	start(ctx, 0);
 	const run = seconds => {
 		const end = now + seconds;
 		for (;;) {
@@ -80,16 +90,18 @@ function world({ topBar = true, tooltips = true } = {}) {
 		}
 		now = end;
 	};
-	const shown = i => icons[i].FindChild('AbilityNumbersStrip').kids
-		.filter(r => r.style.visibility !== 'collapse').map(r => r.kids.filter(l => l.style.visibility !== 'collapse').map(l => l.text + ' ' + l.style.color));
-	return { run, shown, icons, events, msgs, manager, container, state, P };
+	const layer = () => container.FindChild('AbilityNumbersLayer');
+	const strip = i => layer().FindChild('Numbers' + i);
+	const on = p => p.style.visibility !== 'collapse';
+	const shown = i => strip(i).FindChild('Lines').kids.filter(on).map(r => r.kids.filter(on).map(l => l.text + ' ' + l.style.backgroundColor));
+	return { run, shown, strip, layer, icons, events, msgs, manager, container, state, hud, loaded, P };
 }
 
 const tests = {
-	'Rend shows 40 purple, 62 orange and 8m'() {
+	'Rend shows 40 in a purple box, 62 in orange and 8m in gray'() {
 		const w = world(); w.run(8);
-		assert.deepEqual(w.shown(0), [['40 #c98bff', '62 #f0a030'], ['8m #ffefd7']]);
-		assert.deepEqual(w.shown(1), [['200 #ffefd7']]);
+		assert.deepEqual(w.shown(0), [['40 #7b3fb5', '62 #b8690f'], ['8m #4a4a4a']]);
+		assert.deepEqual(w.shown(1), [['200 #4a4a4a']]);
 		assert.ok(!w.msgs.some(m => /failed|error/.test(m)), w.msgs.join(''));
 	},
 	'tooltips are only opened invisibly, for the local player, and visibility is restored'() {
@@ -101,18 +113,18 @@ const tests = {
 	'numbers follow changes, and a 0 is hidden'() {
 		const w = world(); w.run(8);
 		w.state.melee = '70'; w.run(12);
-		assert.deepEqual(w.shown(0)[0], ['40 #c98bff', '70 #f0a030']);
+		assert.deepEqual(w.shown(0)[0], ['40 #7b3fb5', '70 #b8690f']);
 		w.state.melee = '0'; w.run(12);
-		assert.deepEqual(w.shown(0)[0], ['40 #c98bff']);
+		assert.deepEqual(w.shown(0)[0], ['40 #7b3fb5']);
 	},
 	'hidden and idle while the shop is open'() {
 		const w = world(); w.run(8);
 		w.container.cls.add('gShopOpen'); w.run(2);
 		const n = w.events.length; w.run(10);
 		assert.equal(w.events.length, n);
-		assert.equal(w.icons[0].FindChild('AbilityNumbersStrip').style.visibility, 'collapse');
+		assert.equal(w.strip(0).style.visibility, 'collapse');
 		w.container.cls.delete('gShopOpen'); w.run(1);
-		assert.equal(w.icons[0].FindChild('AbilityNumbersStrip').style.visibility, 'visible');
+		assert.equal(w.strip(0).style.visibility, 'visible');
 	},
 	'leaves a tooltip the player opened alone'() {
 		const w = world(); const mine = new w.P(w.manager, '', 'TooltipVisible'); w.run(10);
@@ -125,17 +137,44 @@ const tests = {
 		assert.equal(w.shown(0)[0].length, 2);
 		assert.ok(w.events.every(e => e.slot === 0));
 	},
-	'long sets wrap and the strip never outgrows the icon slot'() {
-		const w = world(), c = ' #ffefd7'; w.run(8);
+	'long sets wrap'() {
+		const w = world(), c = ' #4a4a4a'; w.run(8);
 		assert.deepEqual(w.shown(2), [['15%' + c, '20m' + c], ['+3%' + c]]);
 		assert.deepEqual(w.shown(3), [['15m' + c, '+2m' + c], ['1200.5' + c]]);
-		w.icons.forEach(i => assert.ok(parseInt(i.FindChild('AbilityNumbersStrip').style.width, 10) <= 110));
+	},
+	'nothing is added to the icon slots, and numbers sit centred above the icons'() {
+		const w = world(); w.run(8);
+		assert.ok(w.icons.every(i => i.kids.length === 0));
+		// slot bottom 220.5, icon 120 (140 when raised) at 90%, gap 4, strip 100
+		assert.deepEqual([0, 1, 2, 3].map(i => w.strip(i).style.position), ['0px 9px 0px', '99px -9px 0px', '198px -9px 0px', '297px 9px 0px']);
+	},
+	'keeps its order when the tooltip lists the numbers differently, even if one changes'() {
+		const w = world(); w.run(8);
+		w.state.flip = true; w.run(12);
+		assert.deepEqual(w.shown(0)[0], ['40 #7b3fb5', '62 #b8690f']);
+		w.state.melee = '70'; w.run(12);
+		assert.deepEqual(w.shown(0)[0], ['40 #7b3fb5', '70 #b8690f']);
+	},
+	'a single wrong read is never shown'() {
+		const w = world(); w.run(8);
+		w.state.glitch = true;
+		for (let i = 0; i < 100; i++) { w.run(0.1); assert.equal(w.shown(0)[0][0], '40 #7b3fb5'); }
+		assert.equal(w.state.glitch, false);
+	},
+	'hot reload hands over to the new copy'() {
+		const w = world(); w.run(8);
+		w.state.live = 1; w.run(10);
+		assert.deepEqual(w.loaded, ['file://{resources}/layout/an_live_1.xml']);
+		assert.equal(w.container.kids.filter(k => k.id === 'AbilityNumbersLayer').length, 1);
+		assert.equal(w.shown(0)[0].length, 2);
+		const n = w.events.length; w.run(20);
+		assert.ok(w.events.length - n <= 12, 'two copies are running');
 	},
 	'slows down when no tooltip ever appears'() {
 		const w = world({ tooltips: false }); w.run(60);
 		const n = w.events.length; w.run(60);
 		assert.ok(w.events.length - n <= 5, String(w.events.length - n));
-		assert.equal(w.shown(0).length, 0);
+		assert.equal(w.strip(0).style.visibility, 'collapse');
 	}
 };
 let failed = 0;

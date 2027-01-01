@@ -4,7 +4,8 @@
 // now and then the tooltip is opened invisibly for one ability, its numbers are copied, and it is closed.
 // Upgrades, spirit power and items are therefore already included.
 //
-// AN_HEROES (hero class name -> [hero id, ability 1..4]) is put in front of this file by tools/build.py.
+// AN_HEROES (hero class name -> [hero id, ability 1..4]) and AN_LIVE
+// (0, or the hot-reload number) are put in front of this file by tools/build.py.
 (function () {
 	'use strict';
 
@@ -14,25 +15,27 @@
 	var REFRESH_SECONDS = 1.5; // one ability is re-read every this many seconds
 	var DEBUG = true;          // log to the console (launch option -condebug writes game/citadel/console.log)
 
-	var COLORS = [ // class on the tooltip's property panel -> colour; first match wins
-		['prop_tech_damage', '#c98bff'], ['prop_tech_power', '#c98bff'],
-		['prop_melee_damage', '#f0a030'], ['prop_bullet_damage', '#f0a030'],
-		['prop_healing', '#7ce08a'], ['prop_health', '#7ce08a'], ['prop_combat_barrier', '#7ce08a']
-	];
-	var DEFAULT_COLOR = '#ffefd7';
+	var PURPLE = '#7b3fb5', ORANGE = '#b8690f', GRAY = '#4a4a4a'; // box colours
+	var BOXES = { // class on the tooltip's property panel -> box colour; anything else is gray
+		prop_tech_damage: PURPLE, prop_tech_power: PURPLE,
+		prop_melee_damage: ORANGE, prop_bullet_damage: ORANGE
+	};
 
-	// Icon slots grow to fit their contents, so anything wider than the icon pushes the other abilities away.
-	var STRIP_WIDTH = '108px'; // an icon slot is 110px wide
+	// Sizes in HUD units. Icons are 99 apart.
+	var STRIP_WIDTH = 99, STRIP_HEIGHT = 100, GAP = 4;
+	var ICON_HEIGHT = [120, 140, 140, 120]; // the game raises icons 2 and 3 by 20
 	var LINE_CHARS = 7;        // two numbers share a line only if they are this short together
 
 	var TICK = 0.05;
 	var PROBE_TIMEOUT = 12;    // ticks to wait for the tooltip to fill in
+	var STABLE_READS = 3;      // the tooltip must read the same this many times in a row
+	var PLACE_SECONDS = 0.25;  // how often positions and visibility are checked
 	var MAX_FAILURES = 20;     // consecutive failed reads before slowing down
 	var BACKOFF_SECONDS = 15;
-	var STRIP_ID = 'AbilityNumbersStrip';
+	var LAYER_ID = 'AbilityNumbersLayer';
 
 	var ctx = $.GetContextPanel();
-	var hud = null, hero = '', cache = [null, null, null, null], next = 0, failures = 0, logged = {};
+	var hud = null, hero = '', cache = [null, null, null, null], pending = ['', '', '', ''], next = 0, failures = 0, logged = {};
 
 	function ok(p) { return !!p && (!p.IsValid || p.IsValid()); }
 	function log(msg) { if (DEBUG) $.Msg('[AbilityNumbers] ' + msg + '\n'); }
@@ -88,9 +91,9 @@
 	}
 
 	// ---------- reading the tooltip ----------
-	function colorOf(panel) {
-		for (var i = 0; i < COLORS.length; i++) if (has(panel, COLORS[i][0]) || byClass(panel, COLORS[i][0]).length) return COLORS[i][1];
-		return DEFAULT_COLOR;
+	function boxOf(panel) {
+		for (var cls in BOXES) if (has(panel, cls) || byClass(panel, cls).length) return BOXES[cls];
+		return GRAY;
 	}
 
 	function readValues(container, max, out, extra) {
@@ -100,10 +103,9 @@
 			var labels = byClass(panels[i], 'CurrentValue');
 			var text = labels.length ? plain(labels[0].text).replace(/(\d)\.0+(?!\d)/, '$1') : ''; // 15.0m -> 15m
 			if (!/[1-9]/.test(text)) continue; // empty, or 0 until an upgrade is bought
-			out.push({ text: text, color: colorOf(panels[i]), extra: extra });
+			out.push({ id: String(panels[i].id || ''), text: text, box: boxOf(panels[i]), extra: extra });
 			n++;
 		}
-		return max - (n || 0);
 	}
 
 	function readDetails(details) {
@@ -125,7 +127,7 @@
 	function probe(icon, ability, slot, done) {
 		var manager = byId(hud, 'TooltipManager');
 		if (!manager) { logOnce('no TooltipManager'); return done(null); }
-		var want = norm($.Localize('#' + ability)), ticks = 0, last = '';
+		var want = norm($.Localize('#' + ability)), ticks = 0, last = '', same = 0;
 		if (want === norm('#' + ability) || want === norm(ability)) want = ''; // no translation: cannot check the name
 
 		function finish(values) {
@@ -142,8 +144,10 @@
 					var shown = names.length ? norm(names[0].text) : '';
 					if (!shown || (want && shown !== want) || (!want && !has(all[i], 'TooltipVisible'))) continue;
 					var values = readDetails(all[i]), now = JSON.stringify(values);
-					if (now === last) return finish(values); // the same twice in a row: filled in
+					same = now === last ? same + 1 : 1;
 					last = now;
+					if (same >= STABLE_READS) return finish(values);
+					break;
 				}
 			} catch (e) { logOnce('read failed: ' + e); return finish(null); }
 			if (++ticks >= PROBE_TIMEOUT) { logOnce('no tooltip numbers for ' + ability); return finish(null); }
@@ -156,22 +160,50 @@
 		$.Schedule(TICK, poll);
 	}
 
-	// ---------- drawing ----------
-	function row(strip) {
-		var r = $.CreatePanel('Panel', strip, '');
-		r.hittest = false;
-		r.style.flowChildren = 'right';
-		r.style.horizontalAlign = 'center';
-		return r;
+	// The tooltip can list the same numbers in another order, or briefly hold another ability's numbers.
+	// Keep the order first shown, and take a change only when two separate reads agree on it.
+	function accept(index, values) {
+		var old = cache[index];
+		var key = values.map(function (v) { return JSON.stringify(v); }).sort().join();
+		if (old && old.map(function (v) { return JSON.stringify(v); }).sort().join() === key) { pending[index] = ''; return true; }
+		if (old && pending[index] !== key) { pending[index] = key; return false; }
+		pending[index] = '';
+		var ids = (old || []).map(function (v) { return v.id; });
+		var rank = function (v, i) { var at = v.id ? ids.indexOf(v.id) : -1; return at < 0 ? 100 + i : at; };
+		cache[index] = values.map(function (v, i) { return { v: v, extra: v.extra ? 1 : 0, rank: rank(v, i) }; })
+			.sort(function (a, b) { return a.extra - b.extra || a.rank - b.rank; }).map(function (x) { return x.v; });
+		return true;
 	}
 
-	function label(r) {
-		var l = $.CreatePanel('Label', r, '');
-		l.hittest = false;
-		l.style.fontWeight = 'bold';
-		l.style.margin = '0px 3px';
-		l.style.textShadow = '0px 0px 4px 4.0 #000000';
-		return l;
+	// ---------- drawing ----------
+	// The numbers live on a layer of their own, outside the icon slots: a slot grows to fit its contents, so
+	// anything inside one can push the other abilities away.
+	function panel(type, parent, id) {
+		var p = $.CreatePanel(type, parent, id || '');
+		p.hittest = false;
+		return p;
+	}
+
+	function layerIn(container) {
+		var layer = container.FindChild(LAYER_ID);
+		if (ok(layer)) return layer;
+		layer = panel('Panel', container, LAYER_ID);
+		layer.hittestchildren = false;
+		layer.style.width = '100%';
+		layer.style.height = '100%';
+		layer.style.overflow = 'noclip';
+		for (var i = 0; i < 4; i++) {
+			var strip = panel('Panel', layer, 'Numbers' + i);
+			strip.style.width = STRIP_WIDTH + 'px';
+			strip.style.height = STRIP_HEIGHT + 'px';
+			strip.style.overflow = 'noclip';
+			strip.style.visibility = 'collapse';
+			var lines = panel('Panel', strip, 'Lines');
+			lines.style.flowChildren = 'down';
+			lines.style.horizontalAlign = 'center';
+			lines.style.verticalAlign = 'bottom';
+		}
+		return layer;
 	}
 
 	// Splits the values into lines of one or two; main and extra values never share a line.
@@ -185,40 +217,63 @@
 		return lines;
 	}
 
-	function stripFor(icon, index) {
-		var strip = icon.FindChild(STRIP_ID);
-		if (ok(strip)) return strip;
-		strip = $.CreatePanel('Panel', icon, STRIP_ID);
-		strip.hittest = false;
-		strip.hittestchildren = false;
-		strip.style.ignoreParentFlow = 'true';
-		strip.style.width = STRIP_WIDTH;
-		strip.style.flowChildren = 'down';
-		strip.style.horizontalAlign = 'center';
-		strip.style.verticalAlign = 'bottom';
-		strip.style.marginBottom = index === 1 || index === 2 ? '142px' : '122px'; // the game raises icons 2 and 3 by 20px
-		strip.style.zIndex = '5';
-		return strip;
-	}
-
-	function draw(icon, index, values) {
-		var strip = stripFor(icon, index), key = JSON.stringify(values);
+	function draw(strip, values) {
+		var key = JSON.stringify(values);
 		if (strip.GetAttributeString('an_key', '') === key) return;
 		strip.SetAttributeString('an_key', key);
-		var lines = linesOf(values);
-		while (strip.GetChildCount() < lines.length) row(strip);
-		for (var i = 0; i < strip.GetChildCount(); i++) {
-			var r = strip.GetChild(i), line = lines[i] || [];
-			r.style.visibility = line.length ? 'visible' : 'collapse';
-			while (r.GetChildCount() < line.length) label(r);
-			for (var j = 0; j < r.GetChildCount(); j++) {
-				var l = r.GetChild(j), v = line[j];
-				l.style.visibility = v ? 'visible' : 'collapse';
-				if (!v) continue;
-				l.text = v.text;
-				l.style.color = v.color;
-				l.style.fontSize = v.extra ? '15px' : '18px';
+		var box = strip.FindChild('Lines'), lines = linesOf(values);
+		while (box.GetChildCount() < lines.length) {
+			var made = panel('Panel', box);
+			made.style.flowChildren = 'right';
+			made.style.horizontalAlign = 'center';
+		}
+		for (var i = 0; i < box.GetChildCount(); i++) {
+			var row = box.GetChild(i), line = lines[i] || [];
+			row.style.visibility = line.length ? 'visible' : 'collapse';
+			while (row.GetChildCount() < line.length) {
+				var l = panel('Label', row);
+				l.style.color = '#ffffff';
+				l.style.fontWeight = 'bold';
+				l.style.padding = '1px 5px';
+				l.style.margin = '1px';
+				l.style.borderRadius = '4px';
 			}
+			for (var j = 0; j < row.GetChildCount(); j++) {
+				var label = row.GetChild(j), v = line[j];
+				label.style.visibility = v ? 'visible' : 'collapse';
+				if (!v) continue;
+				label.text = v.text;
+				label.style.backgroundColor = v.box;
+				label.style.fontSize = v.extra ? '13px' : '16px';
+			}
+		}
+	}
+
+	// Where an icon slot is inside the container, in HUD units; null until the game has laid it out.
+	function placeOf(icon, container, index) {
+		var x = 0, y = 0, p = icon;
+		for (; ok(p) && p !== container; p = p.GetParent()) { x += p.actualxoffset; y += p.actualyoffset; }
+		var unit = container.actualuiscale_y || 1, zoom = (icon.actualuiscale_y || unit) / unit;
+		x = (x + icon.actuallayoutwidth / 2) / unit - STRIP_WIDTH / 2;
+		y = (y + icon.actuallayoutheight) / unit - ICON_HEIGHT[index] * zoom - GAP - STRIP_HEIGHT;
+		if (!(icon.actuallayoutwidth > 0) || !(Math.abs(x) < 10000) || !(Math.abs(y) < 10000)) return null;
+		return Math.round(x) + 'px ' + Math.round(y) + 'px 0px';
+	}
+
+	function iconAt(container, index) { return byId(byId(container, 'hud_signature'), 'slot_signature_' + (index + 1)); }
+
+	function place() {
+		if (!findHud()) return;
+		var container = byId(hud, 'AbilitiesContainer');
+		if (!container || !hero) return;
+		var layer = layerIn(container), hide = busy(container);
+		for (var i = 0; i < 4; i++) {
+			var strip = layer.FindChild('Numbers' + i), icon = hide || !cache[i] ? null : iconAt(container, i);
+			var at = icon ? placeOf(icon, container, i) : null;
+			if (at) draw(strip, cache[i]);
+			if (at && strip.GetAttributeString('an_at', '') !== at) { strip.style.position = at; strip.SetAttributeString('an_at', at); }
+			var vis = at ? 'visible' : 'collapse';
+			if (strip.GetAttributeString('an_vis', '') !== vis) { strip.style.visibility = vis; strip.SetAttributeString('an_vis', vis); }
 		}
 	}
 
@@ -234,39 +289,64 @@
 		var me = signature ? localPlayer() : null;
 		if (!me) { logOnce('waiting for a hero'); return again(2); }
 		if (me.hero !== hero) {
-			hero = me.hero; cache = [null, null, null, null]; next = 0; failures = 0;
+			hero = me.hero; cache = [null, null, null, null]; pending = ['', '', '', '']; next = 0; failures = 0;
 			log('hero ' + hero + ', slot ' + me.slot);
 		}
-		var hide = busy(container), icons = [0, 1, 2, 3].map(function (i) { return byId(signature, 'slot_signature_' + (i + 1)); });
-		icons.forEach(function (icon, i) {
-			if (!icon) return;
-			draw(icon, i, cache[i] || []);
-			icon.FindChild(STRIP_ID).style.visibility = hide ? 'collapse' : 'visible';
-		});
-		if (hide || tooltipOpen(byId(hud, 'TooltipManager'))) return again(0.25);
+		if (busy(container) || tooltipOpen(byId(hud, 'TooltipManager'))) return again(PLACE_SECONDS);
 
-		var index = next, icon = icons[index];
+		var index = next, icon = iconAt(container, index);
 		next = (next + 1) % 4;
 		if (!icon) { logOnce('no icon ' + (index + 1)); return again(1); }
 		var filling = cache.indexOf(null) >= 0;
 		probe(icon, AN_HEROES[hero][index + 1], me.slot, function (values) {
 			if (values) {
 				failures = 0;
-				cache[index] = values;
+				if (!accept(index, values)) { next = index; return again(0.1); } // read it again to confirm
 				logOnce(AN_HEROES[hero][index + 1] + ': ' + values.map(function (v) { return v.text; }).join(' | '));
-				if (ok(icon)) draw(icon, index, values);
 			} else failures++;
 			again(failures >= MAX_FAILURES ? BACKOFF_SECONDS : filling ? 0.1 : REFRESH_SECONDS);
 		});
 	}
 
+	// ---------- hot reload ----------
+	// install.sh --live drops a newer copy next to the game as an_live_1, an_live_2...; the newest one takes over.
+	// Every copy needs a new name because the game never loads the same path twice in a session.
+	function replaced() { return ok(findHud()) && hud.GetAttributeInt('an_live', 0) > AN_LIVE; }
+
+	function watch() {
+		if (!ok(ctx) || replaced()) return;
+		try {
+			var name = 'an_live_' + (AN_LIVE + 1);
+			if ($.BImageFileExists('s2r://panorama/layout/' + name + '.vxml')) {
+				log('loading ' + name);
+				panel('Panel', ctx).BLoadLayout('file://{resources}/layout/' + name + '.xml', false, false);
+			}
+		} catch (e) { return logOnce('hot reload is off: ' + e); }
+		$.Schedule(1, watch);
+	}
+
+	function takeOver() {
+		if (!findHud()) return;
+		hud.SetAttributeInt('an_live', AN_LIVE);
+		var layer = byId(hud, LAYER_ID);
+		if (layer) layer.DeleteAsync(0);
+	}
+
 	function loop() {
-		if (!ok(ctx)) return;
+		if (!ok(ctx) || replaced()) return;
 		var queued = false;
 		function again(delay) { if (!queued) { queued = true; $.Schedule(delay, loop); } }
 		try { step(again); } catch (e) { logOnce('error: ' + e); again(2); }
 	}
 
-	log('loaded');
-	$.Schedule(3, loop); // creating panels while the HUD is still loading can crash the game
+	function placeLoop() {
+		if (!ok(ctx) || replaced()) return;
+		try { place(); } catch (e) { logOnce('drawing failed: ' + e); }
+		$.Schedule(PLACE_SECONDS, placeLoop);
+	}
+
+	log('loaded ' + (AN_LIVE ? 'live copy ' + AN_LIVE : ''));
+	if (AN_LIVE) takeOver();
+	// Creating panels while the HUD is still loading can crash the game.
+	$.Schedule(AN_LIVE ? 0.5 : 3, function () { loop(); placeLoop(); watch(); });
 })();

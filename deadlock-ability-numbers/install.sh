@@ -1,5 +1,6 @@
 #!/bin/bash
 # Copy the mod into Deadlock's addons folder (or remove it: ./install.sh --uninstall).
+# While the game runs, ./install.sh --live rebuilds and hot-reloads it (needs python3).
 # Another install location: DEADLOCK="/path/to/Deadlock" ./install.sh
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -13,8 +14,19 @@ vpk=dist/ability_numbers_dir.vpk
 # An earlier copy is recognised by the script name inside it, whatever its number is.
 old=""
 for f in "$addons"/pak[0-9][0-9]_dir.vpk; do
-	if [ -f "$f" ] && [ "$(wc -c < "$f")" -lt 200000 ] && LC_ALL=C grep -aq 'AbilityNumbersStrip' "$f"; then old="$f"; break; fi
+	if [ -f "$f" ] && [ "$(wc -c < "$f")" -lt 200000 ] && LC_ALL=C grep -aq 'AbilityNumbersLayer\|AbilityNumbersStrip' "$f"; then old="$f"; break; fi
 done
+
+if [ "${1:-}" = "--live" ]; then
+	[ -n "$old" ] || { echo "Install the mod first (./install.sh) and restart Deadlock." >&2; exit 1; }
+	n=1
+	while [ -e "$addons/panorama/layout/an_live_$n.vxml_c" ]; do n=$((n + 1)); done
+	python3 -B tools/build.py --live "$n" "$addons"
+	exit 0
+fi
+
+# Hot-reload copies would replace the installed version at the next start.
+rm -f "$addons"/panorama/layout/an_live_*.vxml_c "$addons"/panorama/scripts/an_live_*.vjs_c
 
 if [ "${1:-}" = "--uninstall" ]; then
 	if [ -n "$old" ]; then rm "$old"; echo "Removed $old"; else echo "Not installed."; fi

@@ -1,8 +1,8 @@
 # Deadlock Ability Numbers
 
-HUD mod that shows each ability's live numbers above its icon, copied from the game's own ability tooltip:
-spirit damage in purple, melee and weapon damage in orange, healing in green, and smaller lines such as
-close range (`8m`) below. Hidden while Alt, the scoreboard or the shop is open.
+HUD mod that shows each ability's live numbers above its icon, copied from the game's own ability tooltip, as
+white text in small boxes: purple for spirit, orange for melee and weapon damage, gray for the rest. Hidden while
+Alt, the scoreboard or the shop is open.
 
 Confirmed showing numbers in the real game. The tests use a stand-in HUD.
 
@@ -41,6 +41,16 @@ node test/test.js
 
 After a game update that adds a hero or changes a hero's abilities, run `tools/gen_heroes.py` on the new
 `scripts/heroes.vdata`. If the update changes `hud_ability_interrupt.xml`, replace the copy in `vanilla/`.
+
+### Hot reload
+
+With the mod installed and the game running, this rebuilds `src/` and swaps it in within a few seconds:
+
+```bash
+./install.sh --live
+```
+
+Run `./install.sh` again at the end: it installs `dist/` and clears the hot-reload copies.
 
 ## Credits
 
