@@ -38,6 +38,8 @@ function world({ topBar = true, tooltips = true } = {}) {
 	// HUD scale 2, icons drawn at 90%: each slot is 198 x 441 real pixels
 	const icons = [1, 2, 3, 4].map(i => Object.assign(new P(abilities, 'slot_signature_' + i),
 		{ actualxoffset: 198 * (i - 1), actuallayoutwidth: 198, actuallayoutheight: 441, actualuiscale_y: 1.8 }));
+	const pips = icons.map(i => [1, 2, 3].map(n => new P(i, 'Pip' + n, 'readOnlyPip')));
+	const spirit = new P(new P(new P(hud, 'hudActivePlayerStats'), 'spiritContainer'), '', 'statNumber', '10');
 	const manager = new P(hud, 'TooltipManager');
 
 	const state = { melee: '62', perKill: '+3%', flip: false, glitch: false, live: 0 };
@@ -94,7 +96,7 @@ function world({ topBar = true, tooltips = true } = {}) {
 	const strip = i => layer().FindChild('Numbers' + i);
 	const on = p => p.style.visibility !== 'collapse';
 	const shown = i => strip(i).FindChild('Lines').kids.filter(on).map(r => r.kids.filter(on).map(l => l.text + ' ' + l.style.backgroundColor));
-	return { run, shown, strip, layer, icons, events, msgs, manager, container, state, hud, loaded, P };
+	return { run, shown, strip, layer, icons, events, msgs, manager, container, state, hud, loaded, pips, spirit, P };
 }
 
 const tests = {
@@ -155,7 +157,7 @@ const tests = {
 	},
 	'nothing is added to the icon slots, and numbers sit centred above the icons'() {
 		const w = world(); w.run(8);
-		assert.ok(w.icons.every(i => i.kids.length === 0));
+		assert.ok(w.icons.every(i => i.kids.length === 3));
 		// slot bottom 220.5, icon 120 (140 when raised) at 90%, gap 4, strip 100
 		assert.deepEqual([0, 1, 2, 3].map(i => w.strip(i).style.position), ['0px 9px 0px', '99px -9px 0px', '198px -9px 0px', '297px 9px 0px']);
 	},
@@ -165,6 +167,26 @@ const tests = {
 		assert.deepEqual(w.shown(0)[0], ['40 #7b3fb5', '62 #b8690f']);
 		w.state.melee = '70'; w.run(12);
 		assert.deepEqual(w.shown(0)[0], ['40 #7b3fb5', '70 #b8690f']);
+	},
+	'an upgrade is shown within 1.5 seconds'() {
+		for (let wait = 8; wait < 16; wait += 0.5) {
+			const w = world(); w.run(wait);
+			w.state.melee = '70'; w.pips[0][0].cls.add('upgraded'); w.run(1.5);
+			assert.equal(w.shown(0)[0][1], '70 #b8690f', 'after ' + wait);
+		}
+	},
+	'an item bought in the shop is shown soon after the shop closes'() {
+		const w = world(); w.run(8);
+		w.container.cls.add('gShopOpen'); w.run(1);
+		w.spirit.text = '25'; w.state.melee = '70'; w.run(3);
+		w.container.cls.delete('gShopOpen'); w.run(1.5);
+		assert.equal(w.shown(0)[0][1], '70 #b8690f');
+	},
+	'a constantly changing stat does not cause constant reading'() {
+		const w = world(); w.run(8);
+		const n = w.events.length;
+		for (let i = 0; i < 100; i++) { w.spirit.text = String(i); w.run(0.2); }
+		assert.ok(w.events.length - n <= 45, String(w.events.length - n));
 	},
 	'a single wrong read is never shown'() {
 		const w = world(); w.run(8);

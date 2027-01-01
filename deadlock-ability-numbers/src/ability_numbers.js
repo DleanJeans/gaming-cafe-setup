@@ -13,7 +13,7 @@
 	var MAX_MAIN = 3;          // highlighted tooltip boxes to show (e.g. 40 and 62)
 	var MAX_EXTRA = 2;         // smaller tooltip lines to show below them (e.g. 8m close range)
 	var HIDE_CONSTANT = true;  // leave out numbers that no item, stat or upgrade can change
-	var REFRESH_SECONDS = 1.5; // one ability is re-read every this many seconds
+	var REFRESH_SECONDS = 1.5; // with nothing happening, one ability is re-read every this many seconds
 	var DEBUG = true;          // log to the console (launch option -condebug writes game/citadel/console.log)
 
 	var PURPLE = '#7b3fb5', ORANGE = '#b8690f', GRAY = '#4a4a4a'; // box colours
@@ -32,12 +32,17 @@
 	var PROBE_TIMEOUT = 12;    // ticks to wait for the tooltip to fill in
 	var STABLE_READS = 3;      // the tooltip must read the same this many times in a row
 	var PLACE_SECONDS = 0.25;  // how often positions and visibility are checked
+	var STATS_PAUSE = 8;       // checks to skip after a stat change, so stacking buffs do not cause constant reading
+	var STATS = ['bulletDamageContainer', 'fireRateContainer', 'abilityDurationContainer', 'abilityRangeContainer',
+		'cooldownReductionContainer', 'bonusChargesContainer', 'healingOutputContainer', 'weaponPowerContainer',
+		'spiritContainer', 'maxHealthContainer'];
 	var MAX_FAILURES = 20;     // consecutive failed reads before slowing down
 	var BACKOFF_SECONDS = 15;
 	var LAYER_ID = 'AbilityNumbersLayer';
 
 	var ctx = $.GetContextPanel();
 	var hud = null, hero = '', cache = [null, null, null, null], pending = ['', '', '', ''], next = 0, failures = 0, logged = {};
+	var dirty = [], idle = 0, seen = [], seenStats = null, statsPause = 0;
 
 	function ok(p) { return !!p && (!p.IsValid || p.IsValid()); }
 	function log(msg) { if (DEBUG) $.Msg('[AbilityNumbers] ' + msg + '\n'); }
@@ -289,6 +294,7 @@
 		if (!findHud()) return;
 		var container = byId(hud, 'AbilitiesContainer');
 		if (!container || !hero) return;
+		try { notice(container); } catch (e) { logOnce('watching for upgrades failed: ' + e); }
 		var layer = layerIn(container), hide = busy(container);
 		for (var i = 0; i < 4; i++) {
 			var strip = layer.FindChild('Numbers' + i), icon = hide || !cache[i] ? null : iconAt(container, i);
@@ -305,6 +311,44 @@
 		return ['gDetailView', 'gScoreboardOpen', 'gShopOpen', 'gItemDraftOpen'].some(function (c) { return has(container, c); });
 	}
 
+	// ---------- noticing upgrades, levels and items ----------
+	function markDirty(index) { if (dirty.indexOf(index) < 0) dirty.push(index); }
+
+	// An upgrade fills a pip on the ability's own icon.
+	function upgradeState(icon) {
+		return [byClass(icon, 'upgraded').length, has(icon, 'not_trained')].concat(
+			['Tier0', 'Tier1', 'Tier2', 'Tier3'].map(function (c) { return has(icon, c); })).join();
+	}
+
+	// Player level, number of items and the stats that items change.
+	function statState() {
+		var stats = byId(hud, 'hudActivePlayerStats'), level = byId(hud, 'PlayerLevelNumber'), items = 0;
+		['ModPurchasedPanelUniversal', 'ModPurchasedPanelUniversalLocked'].forEach(function (id) {
+			byClass(byId(hud, id), 'ModIconColumn').forEach(function (c) { items += c.GetChildCount(); });
+		});
+		return [level ? level.text : '', items].concat(STATS.map(function (id) {
+			var labels = byClass(byId(stats, id), 'statNumber');
+			return labels.length ? labels[0].text : '';
+		})).join('|');
+	}
+
+	// Runs while the shop is open too, so a purchase is read as soon as the shop closes.
+	function notice(container) {
+		for (var i = 0; i < 4; i++) {
+			var state = upgradeState(iconAt(container, i));
+			if (seen[i] !== undefined && seen[i] !== state) { markDirty(i); logOnce('noticed an upgrade'); }
+			seen[i] = state;
+		}
+		if (statsPause > 0) { statsPause--; return; }
+		var stats = statState();
+		if (seenStats !== null && seenStats !== stats) {
+			[0, 1, 2, 3].forEach(markDirty);
+			statsPause = STATS_PAUSE;
+			logOnce('noticed a level, item or stat change: ' + seenStats + ' -> ' + stats);
+		}
+		seenStats = stats;
+	}
+
 	// ---------- main loop ----------
 	function step(again) {
 		if (!findHud()) return again(2);
@@ -313,21 +357,26 @@
 		if (!me) { logOnce('waiting for a hero'); return again(2); }
 		if (me.hero !== hero) {
 			hero = me.hero; cache = [null, null, null, null]; pending = ['', '', '', '']; next = 0; failures = 0;
+			dirty = []; idle = 0; seen = []; seenStats = null; statsPause = 0;
 			log('hero ' + hero + ', slot ' + me.slot);
 		}
 		if (busy(container) || tooltipOpen(byId(hud, 'TooltipManager'))) return again(PLACE_SECONDS);
 
-		var index = next, icon = iconAt(container, index);
-		next = (next + 1) % 4;
+		if (idle > 0 && !dirty.length) { idle--; return again(PLACE_SECONDS); }
+
+		var index = dirty.length ? dirty.shift() : next, icon = iconAt(container, index);
+		if (index === next) next = (next + 1) % 4;
 		if (!icon) { logOnce('no icon ' + (index + 1)); return again(1); }
 		var filling = cache.indexOf(null) >= 0;
 		probe(icon, AN_HEROES[hero][index + 1], me.slot, function (values) {
 			if (values) {
 				failures = 0;
-				if (!accept(index, values)) { next = index; return again(0.1); } // read it again to confirm
+				if (!accept(index, values)) { dirty.unshift(index); return again(0.1); } // read it again to confirm
 				logOnce(AN_HEROES[hero][index + 1] + ': ' + values.map(function (v) { return v.text; }).join(' | '));
 			} else failures++;
-			again(failures >= MAX_FAILURES ? BACKOFF_SECONDS : filling ? 0.1 : REFRESH_SECONDS);
+			if (failures >= MAX_FAILURES) return again(BACKOFF_SECONDS);
+			idle = filling || dirty.length ? 0 : Math.round(REFRESH_SECONDS / PLACE_SECONDS);
+			again(0.1);
 		});
 	}
 

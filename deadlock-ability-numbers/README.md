@@ -4,6 +4,8 @@ HUD mod that shows each ability's live numbers above its icon, copied from the g
 white text in small boxes: purple for spirit, orange for melee and weapon damage, gray for the rest. Hidden while
 Alt, the scoreboard or the shop is open.
 
+An upgrade, level or item change is re-read at once; otherwise each ability is re-read about every 7 seconds.
+
 Numbers that no item, stat or upgrade can change are left out (`HIDE_CONSTANT` in `src/ability_numbers.js`).
 
 Confirmed showing numbers in the real game. The tests use a stand-in HUD.
