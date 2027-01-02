@@ -53,6 +53,7 @@
 	// Sizes in HUD units. Icons are 99 apart. The strip is wider so that a long value is not squeezed.
 	var STRIP_WIDTH = 159, STRIP_HEIGHT = 200, GAP = 4;
 	var ICON_HEIGHT = [120, 140, 140, 120]; // the game raises icons 2 and 3 by 20
+	var CHARGES_HEIGHT = 12;   // how far the charges bar sticks out above the icon, at its highest (upgrades lift it by 5)
 	var MAIN_BOX = { font: '14px', height: '23px', icon: '11px' }, EXTRA_BOX = { font: '12px', height: '20px', icon: '10px' };
 	var ROW_WIDTH = 100;       // boxes share a row while they are estimated to fit in this
 	var CHAR_WIDTH = { '1': 0.5, '.': 0.3, ' ': 0.3, '%': 1.17, 'm': 1.05, '+': 0.45, '-': 0.45, '/': 0.5, 's': 0.6 }; // x font size
@@ -384,7 +385,8 @@
 		}
 		var unit = container.actualuiscale_y || 1, zoom = (icon.actualuiscale_y || unit) / unit;
 		x = (x + icon.actuallayoutwidth / 2) / unit - STRIP_WIDTH / 2;
-		y = raised ? top / unit : (y + icon.actuallayoutheight) / unit - ICON_HEIGHT[index] * zoom;
+		var height = ICON_HEIGHT[index] + (hasProp(icon, 'has_stack_charges') ? CHARGES_HEIGHT : 0);
+		y = raised ? top / unit : (y + icon.actuallayoutheight) / unit - height * zoom;
 		y -= GAP + STRIP_HEIGHT;
 		if (!(icon.actuallayoutwidth > 0) || !(Math.abs(x) < 10000) || !(Math.abs(y) < 10000)) return null;
 		return Math.round(x) + 'px ' + Math.round(y) + 'px 0px';

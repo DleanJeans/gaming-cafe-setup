@@ -219,6 +219,13 @@ const tests = {
 		// ability bar at 150, slot bottom 220.5 below that, icon 120 (140 when raised) at 90%, gap 4, strip 200
 		assert.deepEqual([0, 1, 2, 3].map(i => w.strip(i).style.position), ['-30px 59px 0px', '69px 41px 0px', '168px 41px 0px', '267px 59px 0px']);
 	},
+	'numbers make room for the charges bar, only on that ability'() {
+		const w = world(); w.icons[0].cls.add('has_stack_charges'); w.run(8);
+		assert.equal(w.strip(0).style.position, '-30px 48px 0px'); // 12 at 90% higher
+		assert.equal(w.strip(3).style.position, '267px 59px 0px');
+		w.icons[0].cls.delete('has_stack_charges'); w.run(1);
+		assert.equal(w.strip(0).style.position, '-30px 59px 0px');
+	},
 	'Tab and Alt move the numbers above the ability bar, and nothing is read meanwhile'() {
 		for (const c of ['gScoreboardOpen', 'gDetailView']) {
 			const w = world(); w.run(8);
