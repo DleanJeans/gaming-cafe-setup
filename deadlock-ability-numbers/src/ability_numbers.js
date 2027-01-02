@@ -237,6 +237,28 @@
 		});
 	}
 
+	// The ability tooltip the player has open, if any.
+	function playerTooltip() {
+		return byClass(byId(hud, 'TooltipManager'), 'abilityDetailsTooltip').filter(function (t) {
+			return has(t, 'TooltipVisible') && !isMine(t);
+		})[0] || null;
+	}
+
+	// While the player looks at one of their own abilities, its numbers can be copied without opening anything.
+	function readPlayerTooltip() {
+		var t = playerTooltip(), p = null;
+		try { p = t && t.GetTooltipTarget(); } catch (e) { return; }
+		while (ok(p) && p.id !== 'hud_signature') p = p.GetParent();
+		if (!ok(p)) return;
+		var names = byClass(t, 'AbilityName'), shown = names.length ? norm(names[0].text) : '';
+		for (var i = 0; i < 4; i++) {
+			var ability = AN_HEROES[hero][i + 1];
+			if (!shown || norm($.Localize('#' + ability)) !== shown) continue;
+			var values = readDetails(ability, t);
+			if (values.length) accept(i, values);
+		}
+	}
+
 	// Opens the tooltip invisibly, calls done(values or null) once it has been read and closed.
 	function probe(anchor, ability, slot, done) {
 		var manager = byId(hud, 'TooltipManager');
@@ -245,7 +267,7 @@
 		if (want === norm('#' + ability) || want === norm(ability)) want = ''; // no translation: cannot check the name
 
 		function finish(values) {
-			try { $.DispatchEvent('CitadelHideAbilityDetailsTooltip', anchor); } catch (e) { logOnce('hide failed: ' + e); }
+			try { if (!playerTooltip()) $.DispatchEvent('CitadelHideAbilityDetailsTooltip', anchor); } catch (e) { logOnce('hide failed: ' + e); }
 			// guard() hides the tooltip itself. Hiding the manager too covers a tooltip the game has only just
 			// created, so after a failed read wait longer in case one still turns up.
 			$.Schedule(values ? 0.2 : 1, function () {
@@ -447,8 +469,7 @@
 	var RAISE_WHEN = ['gScoreboardOpen', 'gDetailView'], HIDE_WHEN = ['gShopOpen', 'gItemDraftOpen'];
 	function anyOf(container, classes) { return classes.some(function (c) { return has(container, c); }); }
 
-	// Nothing is read while the player may be looking at tooltips.
-	function busy(container) { return anyOf(container, RAISE_WHEN.concat(HIDE_WHEN)); }
+
 
 	// ---------- noticing upgrades, levels and items ----------
 	function markDirty(index) { if (dirty.indexOf(index) < 0) dirty.push(index); }
@@ -499,7 +520,10 @@
 			dirty = []; idle = 0; seen = []; seenStats = null; statsPause = 0;
 			log('hero ' + hero + ', slot ' + me.slot);
 		}
-		if (busy(container) || tooltipOpen(byId(hud, 'TooltipManager'))) return again(PLACE_SECONDS);
+		if (anyOf(container, HIDE_WHEN)) return again(PLACE_SECONDS);
+		if (tooltipOpen(byId(hud, 'TooltipManager'))) { readPlayerTooltip(); return again(PLACE_SECONDS); }
+		// With Tab or Alt held the player may be about to open a tooltip, so read only what has just changed.
+		if (anyOf(container, RAISE_WHEN) && !dirty.length) return again(PLACE_SECONDS);
 
 		if (idle > 0 && !dirty.length) { idle--; return again(PLACE_SECONDS); }
 

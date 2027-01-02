@@ -270,6 +270,22 @@ const tests = {
 			assert.equal(w.shown(0)[0][1], '70 #b8690f', 'after ' + wait);
 		}
 	},
+	'an upgrade bought with Tab or Alt held is shown without letting go'() {
+		for (const c of ['gScoreboardOpen', 'gDetailView']) {
+			const w = world(); w.run(8); w.hold(c, true); w.run(1);
+			w.state.melee = '70'; w.pips[0][0].cls.add('upgraded'); w.run(1.5);
+			assert.equal(w.shown(0)[0][1], '70 #b8690f');
+			assert.equal(w.state.flashes, 0);
+		}
+	},
+	'numbers follow the tooltip the player is looking at'() {
+		const w = world(); w.run(8); w.hold('gDetailView', true); w.hover(0); w.run(1);
+		const n = w.events.length;
+		w.state.melee = '70'; w.hover(0); w.run(1); // the game refreshes its open tooltip
+		assert.equal(w.events.length, n + 1); // only the hover itself
+		assert.equal(w.shown(0)[0][1], '70 #b8690f');
+		assert.ok(w.tip().cls.has('TooltipVisible'));
+	},
 	'an item bought in the shop is shown soon after the shop closes'() {
 		const w = world(); w.run(8);
 		w.container.cls.add('gShopOpen'); w.run(1);
