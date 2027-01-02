@@ -1,7 +1,7 @@
 # Deadlock Ability Numbers
 
 HUD mod that shows each ability's live numbers above its icon, copied from the game's own ability tooltip, as
-white text in small boxes: purple for spirit, orange for melee and weapon damage, green for what
+white text in small boxes: purple for spirit damage and what grows with spirit, orange for melee and weapon damage, green for what
 grows with boons, gray for the rest, each with the game's own icon (`SHOW_ICONS`). Alt and the
 scoreboard move them above the ability bar; the shop hides them.
 

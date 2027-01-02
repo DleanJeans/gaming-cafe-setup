@@ -20,7 +20,8 @@
 	var BOXES = { // first matching class on the tooltip's property panel -> box colour; anything else is gray
 		ScalingStat_ELevelUpBoons: GREEN, ScalingStat_LevelUpBoons: GREEN, // grows with boons (levels)
 		prop_tech_damage: PURPLE, prop_tech_power: PURPLE,
-		prop_melee_damage: ORANGE, prop_bullet_damage: ORANGE
+		prop_melee_damage: ORANGE, prop_bullet_damage: ORANGE,
+		ScalingStat_ETechPower: PURPLE, ScalingStat_TechPower: PURPLE // anything else that grows with spirit, such as barriers
 	};
 
 	// Abilities whose green small number is the maximum of their green main number: shown as one, e.g. 12.7/51.

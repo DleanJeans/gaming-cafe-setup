@@ -204,6 +204,13 @@ const tests = {
 		assert.ok(w.icon(0, 0, 0).includes('/spirit.vsvg') && w.tint(0, 0, 0) === '#ce90ff'); // purple star
 		for (const r of [1, 2]) assert.ok(w.icon(0, r, 1).includes('/damage_magic_color.vsvg') && w.tint(0, r, 1) === 'none'); // heart and star
 	},
+	'numbers that scale with spirit are purple, but weapon damage stays orange'() {
+		const w = world(), spirit = ' ScalingStat_ETechPower';
+		w.state.many = [['prop_combat_barrier' + spirit, '120'], ['prop_melee_damage' + spirit, '60'], ['prop_duration', '8s', 1]];
+		w.run(8);
+		assert.deepEqual(w.shown(1).flat(), ['120 #7b3fb5', '60 #b8690f', '8s #4a4a4a']);
+		assert.equal(w.tint(1, 0, 0), '#00ff99');
+	},
 	'boxes carry the matching game icon, or none'() {
 		const w = world(); w.run(8);
 		const url = n => `url("s2r://panorama/images/icons/properties/${n}.vsvg")`;
