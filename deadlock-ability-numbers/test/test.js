@@ -186,6 +186,13 @@ const tests = {
 		w.state.perKill = '+4%'; w.run(12);
 		assert.ok(JSON.stringify(w.shown(2)).includes('+4% #b8690f'));
 	},
+	'numbers that scale with boons are green, and every small line is shown (Threadsap)'() {
+		const w = world(), boon = ' ScalingStat_ELevelUpBoons';
+		w.state.many = [['prop_spirit' + boon, '10'], ['', '175%'], ['prop_tech_damage', '28'],
+			['prop_duration', '10s', 1], [boon, '45', 1], ['prop_tech_damage', '50', 1]];
+		w.run(8);
+		assert.deepEqual(w.shown(1), [['10 #25805a', '175% #4a4a4a'], ['28 #7b3fb5'], ['10s #4a4a4a', '45 #25805a'], ['50 #7b3fb5']]);
+	},
 	'boxes carry the matching game icon, or none'() {
 		const w = world(); w.run(8);
 		const url = n => `url("s2r://panorama/images/icons/properties/${n}.vsvg")`;
@@ -209,15 +216,15 @@ const tests = {
 	'nothing is added to the icon slots, and numbers sit centred above the icons'() {
 		const w = world(); w.run(8);
 		assert.ok(w.icons.every(i => i.kids.length === 3));
-		// ability bar at 150, slot bottom 220.5 below that, icon 120 (140 when raised) at 90%, gap 4, strip 140
-		assert.deepEqual([0, 1, 2, 3].map(i => w.strip(i).style.position), ['-30px 119px 0px', '69px 101px 0px', '168px 101px 0px', '267px 119px 0px']);
+		// ability bar at 150, slot bottom 220.5 below that, icon 120 (140 when raised) at 90%, gap 4, strip 200
+		assert.deepEqual([0, 1, 2, 3].map(i => w.strip(i).style.position), ['-30px 59px 0px', '69px 41px 0px', '168px 41px 0px', '267px 59px 0px']);
 	},
 	'Tab and Alt move the numbers above the ability bar, and nothing is read meanwhile'() {
 		for (const c of ['gScoreboardOpen', 'gDetailView']) {
 			const w = world(); w.run(8);
 			const down = [0, 1, 2, 3].map(i => w.strip(i).style.position);
 			w.hold(c, true); w.run(0.05);
-			assert.deepEqual([0, 1, 2, 3].map(i => w.strip(i).style.position), ['-30px 6px 0px', '69px 6px 0px', '168px 6px 0px', '267px 6px 0px']);
+			assert.deepEqual([0, 1, 2, 3].map(i => w.strip(i).style.position), ['-30px -54px 0px', '69px -54px 0px', '168px -54px 0px', '267px -54px 0px']);
 			assert.equal(w.strip(0).style.visibility, 'visible');
 			w.run(2); const n = w.events.length; w.run(5);
 			assert.equal(w.events.length, n);

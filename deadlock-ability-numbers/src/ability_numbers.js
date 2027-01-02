@@ -10,14 +10,15 @@
 	'use strict';
 
 	// ---------- settings ----------
-	var MAX_MAIN = 3;          // highlighted tooltip boxes to show (e.g. 40 and 62)
-	var MAX_EXTRA = 2;         // smaller tooltip lines to show below them (e.g. 8m close range)
+	var MAX_MAIN = 6;          // highlighted tooltip boxes to show (e.g. 40 and 62)
+	var MAX_EXTRA = 4;         // smaller tooltip lines to show below them (e.g. 8m close range)
 	var HIDE_CONSTANT = true;  // leave out numbers that no item, stat or upgrade can change
 	var REFRESH_SECONDS = 1.5; // with nothing happening, one ability is re-read every this many seconds
 	var DEBUG = true;          // log to the console (launch option -condebug writes game/citadel/console.log)
 
-	var PURPLE = '#7b3fb5', ORANGE = '#b8690f', GRAY = '#4a4a4a'; // box colours
-	var BOXES = { // class on the tooltip's property panel -> box colour; anything else is gray
+	var PURPLE = '#7b3fb5', ORANGE = '#b8690f', GRAY = '#4a4a4a', GREEN = '#25805a'; // box colours
+	var BOXES = { // first matching class on the tooltip's property panel -> box colour; anything else is gray
+		ScalingStat_ELevelUpBoons: GREEN, ScalingStat_LevelUpBoons: GREEN, // grows with boons (levels)
 		prop_tech_damage: PURPLE, prop_tech_power: PURPLE,
 		prop_melee_damage: ORANGE, prop_bullet_damage: ORANGE
 	};
@@ -50,7 +51,7 @@
 	};
 
 	// Sizes in HUD units. Icons are 99 apart. The strip is wider so that a long value is not squeezed.
-	var STRIP_WIDTH = 159, STRIP_HEIGHT = 140, GAP = 4;
+	var STRIP_WIDTH = 159, STRIP_HEIGHT = 200, GAP = 4;
 	var ICON_HEIGHT = [120, 140, 140, 120]; // the game raises icons 2 and 3 by 20
 	var MAIN_BOX = { font: '14px', height: '23px', icon: '11px' }, EXTRA_BOX = { font: '12px', height: '20px', icon: '10px' };
 	var ROW_WIDTH = 100;       // boxes share a row while they are estimated to fit in this
