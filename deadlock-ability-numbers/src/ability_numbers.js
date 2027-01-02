@@ -374,12 +374,17 @@
 	}
 
 	// Where an icon slot is inside the container, in HUD units; null until the game has laid it out.
-	function placeOf(icon, container, index) {
-		var x = 0, y = 0, p = icon;
-		for (; ok(p) && p !== container; p = p.GetParent()) { x += p.actualxoffset; y += p.actualyoffset; }
+	// With raised, the numbers go above the whole ability bar, clear of the upgrades shown over the icons.
+	function placeOf(icon, container, index, raised) {
+		var x = 0, y = 0, top = 0, p = icon;
+		for (; ok(p) && p !== container; p = p.GetParent()) {
+			x += p.actualxoffset; y += p.actualyoffset;
+			top = p.id === 'hud_signature' ? p.actualyoffset : top + p.actualyoffset;
+		}
 		var unit = container.actualuiscale_y || 1, zoom = (icon.actualuiscale_y || unit) / unit;
 		x = (x + icon.actuallayoutwidth / 2) / unit - STRIP_WIDTH / 2;
-		y = (y + icon.actuallayoutheight) / unit - ICON_HEIGHT[index] * zoom - GAP - STRIP_HEIGHT;
+		y = raised ? top / unit : (y + icon.actuallayoutheight) / unit - ICON_HEIGHT[index] * zoom;
+		y -= GAP + STRIP_HEIGHT;
 		if (!(icon.actuallayoutwidth > 0) || !(Math.abs(x) < 10000) || !(Math.abs(y) < 10000)) return null;
 		return Math.round(x) + 'px ' + Math.round(y) + 'px 0px';
 	}
@@ -391,10 +396,10 @@
 		var container = byId(hud, 'AbilitiesContainer');
 		if (!container || !hero) return;
 		try { notice(container); } catch (e) { logOnce('watching for upgrades failed: ' + e); }
-		var layer = layerIn(container), hide = busy(container);
+		var layer = layerIn(container), hide = anyOf(container, HIDE_WHEN), raised = anyOf(container, RAISE_WHEN);
 		for (var i = 0; i < 4; i++) {
 			var strip = layer.FindChild('Numbers' + i), icon = hide || !cache[i] ? null : iconAt(container, i);
-			var at = icon ? placeOf(icon, container, i) : null;
+			var at = icon ? placeOf(icon, container, i, raised) : null;
 			if (at) draw(strip, cache[i]);
 			if (at && strip.GetAttributeString('an_at', '') !== at) { strip.style.position = at; strip.SetAttributeString('an_at', at); }
 			var vis = at ? 'visible' : 'collapse';
@@ -402,10 +407,12 @@
 		}
 	}
 
-	// Upgrade pips and costs use the same space while Alt, the scoreboard or the shop is open.
-	function busy(container) {
-		return ['gDetailView', 'gScoreboardOpen', 'gShopOpen', 'gItemDraftOpen'].some(function (c) { return has(container, c); });
-	}
+	// The scoreboard (Tab) and detail view (Alt) show upgrades over the icons. The shop needs the space itself.
+	var RAISE_WHEN = ['gScoreboardOpen', 'gDetailView'], HIDE_WHEN = ['gShopOpen', 'gItemDraftOpen'];
+	function anyOf(container, classes) { return classes.some(function (c) { return has(container, c); }); }
+
+	// Nothing is read while the player may be looking at tooltips.
+	function busy(container) { return anyOf(container, RAISE_WHEN.concat(HIDE_WHEN)); }
 
 	// ---------- noticing upgrades, levels and items ----------
 	function markDirty(index) { if (dirty.indexOf(index) < 0) dirty.push(index); }
@@ -525,5 +532,16 @@
 				try { if (ok(ctx) && !replaced()) guard(); } catch (e) { logOnce('hiding failed: ' + e); }
 			});
 		} catch (e) { logOnce('no tooltip event: ' + e); }
+		// Moves the numbers right after the key press: once the game has laid the bar out, and after its 0.1 s animation.
+		try {
+			$.RegisterForUnhandledEvent('GlobalClassChanged', function (name) {
+				if (RAISE_WHEN.concat(HIDE_WHEN).indexOf(name) < 0) return;
+				[0.03, 0.15].forEach(function (delay) {
+					$.Schedule(delay, function () {
+						try { if (ok(ctx) && !replaced()) place(); } catch (e) { logOnce('drawing failed: ' + e); }
+					});
+				});
+			});
+		} catch (e) { logOnce('no class event: ' + e); }
 	});
 })();

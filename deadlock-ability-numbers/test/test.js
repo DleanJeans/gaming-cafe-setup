@@ -34,7 +34,7 @@ function world({ topBar = true, tooltips = true } = {}) {
 	if (topBar) new P(new P(bar, 'TopBarPlayer7', 'LocalPlayer'), 'HeroBadge').heroid = 64;
 	new P(hud, 'crosshair', topBar ? '' : 'hero_drifter');
 	const container = new P(hud, 'AbilitiesContainer');
-	const abilities = new P(new P(container, 'hud_signature'), 'abilities');
+	const abilities = new P(Object.assign(new P(container, 'hud_signature'), { actualyoffset: 300 }), 'abilities');
 	// HUD scale 2, icons drawn at 90%: each slot is 198 x 441 real pixels
 	const icons = [1, 2, 3, 4].map(i => Object.assign(new P(abilities, 'slot_signature_' + i),
 		{ actualxoffset: 198 * (i - 1), actuallayoutwidth: 198, actuallayoutheight: 441, actualuiscale_y: 1.8 }));
@@ -51,6 +51,8 @@ function world({ topBar = true, tooltips = true } = {}) {
 	const token = vm.runInNewContext('(' + /function token\(str\) \{[\s\S]*?\n\t\}/.exec(src('ability_numbers.js'))[0] + ')');
 	const order = JSON.parse(src('heroes.json')).hero_drifter.slice(1).map(a => token(a));
 	let tip = null, hear = () => {};
+	const classes = [];
+	const hold = (c, on) => { container.cls[on ? 'add' : 'delete'](c); classes.forEach(f => f(c, on)); };
 	const look = () => { // would the player see a tooltip the mod opened?
 		if (tip && tip.cls.has('TooltipVisible') && tip.target.id === 'AbilityNumbersAnchor' &&
 			tip.style.opacity !== '0' && manager.style.opacity !== '0') state.flashes++;
@@ -88,7 +90,10 @@ function world({ topBar = true, tooltips = true } = {}) {
 	const api = self => ({
 		GetContextPanel: () => self, BImageFileExists: f => f.endsWith(`an_live_${state.live}.vxml`), Msg: m => msgs.push(m), Schedule: at, Localize: k => names[k.slice(1)] || k,
 		CreatePanel: (type, parent, id) => new P(parent, id),
-		RegisterForUnhandledEvent: (e, f) => { assert.equal(e, 'TooltipVisible'); hear = f; },
+		RegisterForUnhandledEvent: (e, f) => {
+			assert.ok(['TooltipVisible', 'GlobalClassChanged'].includes(e));
+			if (e === 'TooltipVisible') hear = f; else classes.push(f);
+		},
 		DispatchEvent: (e, icon, token, slot) => {
 			if (e === 'CitadelShowAbilityDetailsTooltip') show(icon, token, slot);
 			else if (e === 'CitadelHideAbilityDetailsTooltip') { at(state.closeDelay, () => { if (tip) tip.cls.delete('TooltipVisible'); }); }
@@ -111,7 +116,7 @@ function world({ topBar = true, tooltips = true } = {}) {
 	const on = p => p.style.visibility !== 'collapse';
 	const shown = i => strip(i).FindChild('Lines').kids.filter(on).map(r => r.kids.filter(on).map(b => b.FindChild('Text').text + ' ' + b.style.backgroundColor));
 	const icon = (i, r, n) => { const k = strip(i).FindChild('Lines').kids[r].kids[n].FindChild('Icon'); return on(k) ? k.style.backgroundImage : ''; };
-	return { run, shown, icon, strip, layer, icons, events, msgs, manager, container, state, hud, loaded, pips, spirit, hover: i => show(icons[i], order[i], 7), tip: () => tip, P };
+	return { run, shown, icon, strip, layer, icons, events, msgs, manager, container, state, hud, loaded, pips, spirit, hold, hover: i => show(icons[i], order[i], 7), tip: () => tip, P };
 }
 
 const tests = {
@@ -204,8 +209,21 @@ const tests = {
 	'nothing is added to the icon slots, and numbers sit centred above the icons'() {
 		const w = world(); w.run(8);
 		assert.ok(w.icons.every(i => i.kids.length === 3));
-		// slot bottom 220.5, icon 120 (140 when raised) at 90%, gap 4, strip 140
-		assert.deepEqual([0, 1, 2, 3].map(i => w.strip(i).style.position), ['-30px -31px 0px', '69px -49px 0px', '168px -49px 0px', '267px -31px 0px']);
+		// ability bar at 150, slot bottom 220.5 below that, icon 120 (140 when raised) at 90%, gap 4, strip 140
+		assert.deepEqual([0, 1, 2, 3].map(i => w.strip(i).style.position), ['-30px 119px 0px', '69px 101px 0px', '168px 101px 0px', '267px 119px 0px']);
+	},
+	'Tab and Alt move the numbers above the ability bar, and nothing is read meanwhile'() {
+		for (const c of ['gScoreboardOpen', 'gDetailView']) {
+			const w = world(); w.run(8);
+			const down = [0, 1, 2, 3].map(i => w.strip(i).style.position);
+			w.hold(c, true); w.run(0.05);
+			assert.deepEqual([0, 1, 2, 3].map(i => w.strip(i).style.position), ['-30px 6px 0px', '69px 6px 0px', '168px 6px 0px', '267px 6px 0px']);
+			assert.equal(w.strip(0).style.visibility, 'visible');
+			w.run(2); const n = w.events.length; w.run(5);
+			assert.equal(w.events.length, n);
+			w.hold(c, false); w.run(0.05);
+			assert.deepEqual([0, 1, 2, 3].map(i => w.strip(i).style.position), down);
+		}
 	},
 	'keeps its order when the tooltip lists the numbers differently, even if one changes'() {
 		const w = world(); w.run(8);
