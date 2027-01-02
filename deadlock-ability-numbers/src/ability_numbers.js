@@ -57,7 +57,7 @@
 	var STRIP_WIDTH = 159, STRIP_HEIGHT = 200, GAP = 4;
 	var ICON_HEIGHT = [120, 140, 140, 120]; // the game raises icons 2 and 3 by 20
 	var CHARGES_HEIGHT = 12;   // how far the charges bar sticks out above the icon, at its highest (upgrades lift it by 5)
-	var MAIN_BOX = { font: '14px', height: '23px', icon: '11px' }, EXTRA_BOX = { font: '12px', height: '20px', icon: '10px' };
+	var MAIN_BOX = { font: '14px', height: '23px', icon: '11px', lift: '2px' }, EXTRA_BOX = { font: '12px', height: '20px', icon: '10px', lift: '3px' };
 	var ROW_WIDTH = 100;       // boxes share a row while they are estimated to fit in this
 	var CHAR_WIDTH = { '1': 0.5, '.': 0.3, ' ': 0.3, '%': 1.17, 'm': 1.05, '+': 0.45, '-': 0.45, '/': 0.5, 's': 0.6 }; // x font size
 	var DIGIT_WIDTH = 0.68;    // any other character
@@ -377,6 +377,7 @@
 				icon.style.visibility = v.icon ? 'visible' : 'collapse';
 				icon.style.width = size.icon;
 				icon.style.height = size.icon;
+				icon.style.marginBottom = size.lift; // digits sit above the middle of their line; half of this lifts the icon to match
 				if (v.icon) icon.style.backgroundImage = 'url("s2r://panorama/images/' + v.icon + '.vsvg")';
 				label.text = v.text;
 				// % and + make the game's text line taller, so the height is fixed instead of following the text.
