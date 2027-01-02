@@ -36,7 +36,7 @@
 		StatusEffectDisarmed: 'icons/properties/condition_disarm', StatusEffectCurse: 'icons/properties/condition_curse',
 		StatusEffectImmobilize: 'icons/properties/condition_immobilize', StatusEffectTether: 'icons/properties/condition_chain',
 		StatusEffectDisplacement: 'icons/properties/condition_knockdown',
-		prop_tech_damage: 'icons/properties/spirit', prop_tech_power: 'icons/properties/spirit', prop_spirit: 'icons/properties/spirit',
+		prop_tech_damage: 'icons/properties/damage_magic', prop_tech_power: 'icons/properties/spirit', prop_spirit: 'icons/properties/spirit',
 		prop_melee_damage: 'icons/properties/melee', prop_bullet_damage: 'icons/properties/damage_bullet',
 		prop_damage: 'icons/properties/damage_crit', prop_healing: 'icons/properties/heal',
 		prop_health: 'icons/properties/health', prop_combat_barrier: 'icons/properties/armor_alt',
@@ -52,14 +52,14 @@
 		prop_tech_armor_up: 'icons/properties/armor_spirit', prop_tech_armor_down: 'icons/properties/armor_spirit',
 		prop_melee_resist: 'icons/properties/armor_melee', prop_invisible: 'hud/modifiers/icon_invisible'
 	};
-	// The tooltip's icon colours, used on gray boxes. On coloured boxes icons stay white: orange on orange would vanish.
+	// The tooltip's icon colours. An icon that would vanish in a box of its own colour (see iconOf) is white instead.
 	// 'own' means the game has a multi-coloured version of the picture. Anything not listed is white there too.
 	var MINT = '#00ff99', VIOLET = '#ce90ff', AMBER = '#ec9719', RED = '#ff410d';
 	var TINTS = {
 		StatusEffectSilence: VIOLET, StatusEffectEMP: VIOLET, StatusEffectFreeze: VIOLET, StatusEffectSleep: VIOLET,
 		StatusEffectImmobilize: VIOLET, StatusEffectTether: VIOLET, StatusEffectStun: '#ffff00', StatusEffectBurn: '#ffa500',
 		StatusEffectDisarmed: RED, StatusEffectCurse: RED,
-		prop_tech_power: VIOLET, prop_spirit: VIOLET, prop_slow: VIOLET, prop_silence: VIOLET,
+		prop_tech_damage: 'own', prop_tech_power: VIOLET, prop_spirit: VIOLET, prop_slow: VIOLET, prop_silence: VIOLET,
 		prop_damage: RED, prop_curse: RED,
 		prop_healing: MINT, prop_health: MINT, prop_combat_barrier: MINT, prop_move_speed: MINT, prop_stamina_recovery: MINT,
 		prop_fire_rate: AMBER, prop_clipsize: AMBER, prop_reload_speed: AMBER,
@@ -163,7 +163,8 @@
 	function iconOf(panel, box) {
 		for (var cls in SHOW_ICONS ? ICONS : {}) {
 			if (!hasProp(panel, cls)) continue;
-			var tint = box === GRAY && TINTS[cls] || '#ffffff';
+			var tint = TINTS[cls] || '#ffffff';
+			if (box === ORANGE || (box === GREEN && tint === MINT) || (box === PURPLE && tint === VIOLET)) tint = '#ffffff';
 			return tint === 'own' ? { file: ICONS[cls] + '_color', tint: 'none' } : { file: ICONS[cls], tint: tint };
 		}
 		return null;

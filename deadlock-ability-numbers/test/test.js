@@ -201,14 +201,16 @@ const tests = {
 			['prop_duration', '16s', 1], [boon, '51', 1], ['prop_tech_damage', '50', 1]];
 		w.run(8);
 		assert.deepEqual(w.shown(0), [['12.7/51 #25805a'], ['175% #4a4a4a', '27 #7b3fb5'], ['16s #4a4a4a', '50 #7b3fb5']]);
+		assert.ok(w.icon(0, 0, 0).includes('/spirit.vsvg') && w.tint(0, 0, 0) === '#ce90ff'); // purple star
+		for (const r of [1, 2]) assert.ok(w.icon(0, r, 1).includes('/damage_magic_color.vsvg') && w.tint(0, r, 1) === 'none'); // heart and star
 	},
 	'boxes carry the matching game icon, or none'() {
 		const w = world(); w.run(8);
 		const url = n => `url("s2r://panorama/images/icons/properties/${n}.vsvg")`;
-		assert.deepEqual([w.icon(0, 0, 0), w.icon(0, 0, 1), w.icon(0, 1, 0)], [url('spirit'), url('melee'), url('range')]);
+		assert.deepEqual([w.icon(0, 0, 0), w.icon(0, 0, 1), w.icon(0, 1, 0)], [url('damage_magic_color'), url('melee'), url('range')]);
 		assert.equal(w.icon(1, 0, 0), '');
 	},
-	'icons have the tooltip colours on gray boxes and are white on coloured ones'() {
+	'icons have the tooltip colours, or are white where those would vanish'() {
 		const w = world();
 		w.state.many = [['prop_move_speed', '+5m'], ['prop_bullet_armor_up', '+25%'], ['prop_melee_damage', '60'], ['prop_duration', '2s', 1]];
 		w.run(8);
