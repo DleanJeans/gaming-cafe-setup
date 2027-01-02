@@ -52,6 +52,20 @@
 		prop_tech_armor_up: 'icons/properties/armor_spirit', prop_tech_armor_down: 'icons/properties/armor_spirit',
 		prop_melee_resist: 'icons/properties/armor_melee', prop_invisible: 'hud/modifiers/icon_invisible'
 	};
+	// The tooltip's icon colours, used on gray boxes. On coloured boxes icons stay white: orange on orange would vanish.
+	// 'own' means the game has a multi-coloured version of the picture. Anything not listed is white there too.
+	var MINT = '#00ff99', VIOLET = '#ce90ff', AMBER = '#ec9719', RED = '#ff410d';
+	var TINTS = {
+		StatusEffectSilence: VIOLET, StatusEffectEMP: VIOLET, StatusEffectFreeze: VIOLET, StatusEffectSleep: VIOLET,
+		StatusEffectImmobilize: VIOLET, StatusEffectTether: VIOLET, StatusEffectStun: '#ffff00', StatusEffectBurn: '#ffa500',
+		StatusEffectDisarmed: RED, StatusEffectCurse: RED,
+		prop_tech_power: VIOLET, prop_spirit: VIOLET, prop_slow: VIOLET, prop_silence: VIOLET,
+		prop_damage: RED, prop_curse: RED,
+		prop_healing: MINT, prop_health: MINT, prop_combat_barrier: MINT, prop_move_speed: MINT, prop_stamina_recovery: MINT,
+		prop_fire_rate: AMBER, prop_clipsize: AMBER, prop_reload_speed: AMBER,
+		prop_bullet_armor_up: 'own', prop_bullet_armor_down: 'own', prop_tech_armor_up: 'own', prop_tech_armor_down: 'own',
+		prop_melee_resist: 'own'
+	};
 
 	// Sizes in HUD units. Icons are 99 apart. The strip is wider so that a long value is not squeezed.
 	var STRIP_WIDTH = 159, STRIP_HEIGHT = 200, GAP = 4;
@@ -146,9 +160,13 @@
 			.replace(/max health/i, 'HP').replace(/of the boss' health/i, 'boss HP');
 	}
 
-	function iconOf(panel) {
-		for (var cls in SHOW_ICONS ? ICONS : {}) if (hasProp(panel, cls)) return ICONS[cls];
-		return '';
+	function iconOf(panel, box) {
+		for (var cls in SHOW_ICONS ? ICONS : {}) {
+			if (!hasProp(panel, cls)) continue;
+			var tint = box === GRAY && TINTS[cls] || '#ffffff';
+			return tint === 'own' ? { file: ICONS[cls] + '_color', tint: 'none' } : { file: ICONS[cls], tint: tint };
+		}
+		return null;
 	}
 
 	// Hidden only while it shows exactly the known fixed value, so a number that does change after all appears.
@@ -173,7 +191,8 @@
 			var text = labels.length ? shorten(plain(labels[0].text)) : '';
 			if (!/[1-9]/.test(text)) continue; // empty, or 0 until an upgrade is bought
 			if (isConstant(ability, panels[i], text)) continue;
-			out.push({ id: String(panels[i].id || ''), text: text, box: boxOf(panels[i]), icon: iconOf(panels[i]), extra: extra });
+			var box = boxOf(panels[i]);
+			out.push({ id: String(panels[i].id || ''), text: text, box: box, icon: iconOf(panels[i], box), extra: extra });
 			n++;
 		}
 	}
@@ -360,7 +379,6 @@
 				image.style.backgroundSize = 'contain';
 				image.style.backgroundPosition = 'center';
 				image.style.backgroundRepeat = 'no-repeat';
-				image.style.washColor = '#ffffff';
 				var l = panel('Label', made, 'Text');
 				l.style.color = '#ffffff';
 				l.style.fontWeight = 'bold';
@@ -378,7 +396,10 @@
 				icon.style.width = size.icon;
 				icon.style.height = size.icon;
 				icon.style.marginBottom = size.lift; // digits sit above the middle of their line; half of this lifts the icon to match
-				if (v.icon) icon.style.backgroundImage = 'url("s2r://panorama/images/' + v.icon + '.vsvg")';
+				if (v.icon) {
+					icon.style.backgroundImage = 'url("s2r://panorama/images/' + v.icon.file + '.vsvg")';
+					icon.style.washColor = v.icon.tint;
+				}
 				label.text = v.text;
 				// % and + make the game's text line taller, so the height is fixed instead of following the text.
 				label.style.fontSize = size.font;

@@ -117,7 +117,8 @@ function world({ topBar = true, tooltips = true, hero = 'hero_drifter' } = {}) {
 	const on = p => p.style.visibility !== 'collapse';
 	const shown = i => strip(i).FindChild('Lines').kids.filter(on).map(r => r.kids.filter(on).map(b => b.FindChild('Text').text + ' ' + b.style.backgroundColor));
 	const icon = (i, r, n) => { const k = strip(i).FindChild('Lines').kids[r].kids[n].FindChild('Icon'); return on(k) ? k.style.backgroundImage : ''; };
-	return { run, shown, icon, strip, layer, icons, events, msgs, manager, container, state, hud, loaded, pips, spirit, hold, hover: i => show(icons[i], order[i], 7), tip: () => tip, P };
+	const tint = (i, r, n) => strip(i).FindChild('Lines').kids[r].kids[n].FindChild('Icon').style.washColor;
+	return { run, shown, icon, tint, strip, layer, icons, events, msgs, manager, container, state, hud, loaded, pips, spirit, hold, hover: i => show(icons[i], order[i], 7), tip: () => tip, P };
 }
 
 const tests = {
@@ -206,6 +207,14 @@ const tests = {
 		const url = n => `url("s2r://panorama/images/icons/properties/${n}.vsvg")`;
 		assert.deepEqual([w.icon(0, 0, 0), w.icon(0, 0, 1), w.icon(0, 1, 0)], [url('spirit'), url('melee'), url('range')]);
 		assert.equal(w.icon(1, 0, 0), '');
+	},
+	'icons have the tooltip colours on gray boxes and are white on coloured ones'() {
+		const w = world();
+		w.state.many = [['prop_move_speed', '+5m'], ['prop_bullet_armor_up', '+25%'], ['prop_melee_damage', '60'], ['prop_duration', '2s', 1]];
+		w.run(8);
+		const t = w.shown(1).flatMap((r, i) => r.map((x, j) => [x.split(' ')[0], w.tint(1, i, j)]));
+		assert.deepEqual(t, [['+5m', '#00ff99'], ['60', '#ffffff'], ['+25%', 'none'], ['2s', '#ffffff']]);
+		assert.ok(w.icon(1, 1, 0).includes('armor_bullet_color.vsvg'));
 	},
 	'every box of a kind has the same height'() {
 		const w = world(); w.run(8);
