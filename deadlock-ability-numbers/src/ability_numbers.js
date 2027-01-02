@@ -23,6 +23,9 @@
 		prop_melee_damage: ORANGE, prop_bullet_damage: ORANGE
 	};
 
+	// Abilities whose green small number is the maximum of their green main number: shown as one, e.g. 12.7/51.
+	var VALUE_AND_MAX = ['ability_baba_bubbling_brew'];
+
 	// The game's own tooltip icons (styles/ability_property_icons.css), in their white versions where there is one.
 	// The first class found on the property panel decides; anything else has no icon.
 	var SHOW_ICONS = true;
@@ -182,6 +185,14 @@
 			readValues(ability, byId(block, 'PromotedPropertiesContainer'), MAX_MAIN - main.length, main, false);
 			readValues(ability, byId(block, 'BasicPropertiesContainer'), MAX_EXTRA - extra.length, extra, true);
 		});
+		if (VALUE_AND_MAX.indexOf(ability) >= 0) {
+			var green = function (v) { return v.box === GREEN; };
+			var value = main.filter(green)[0], max = extra.filter(green)[0];
+			if (value && max) {
+				value.text += '/' + max.text;
+				extra.splice(extra.indexOf(max), 1);
+			}
+		}
 		return main.concat(extra);
 	}
 

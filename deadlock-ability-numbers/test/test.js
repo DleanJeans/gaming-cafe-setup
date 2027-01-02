@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const src = f => fs.readFileSync(path.join(__dirname, '../src', f), 'utf8');
 
-function world({ topBar = true, tooltips = true } = {}) {
+function world({ topBar = true, tooltips = true, hero = 'hero_drifter' } = {}) {
 	let now = 0, jobs = [];
 	const events = [], msgs = [], loaded = [];
 	class P {
@@ -31,7 +31,7 @@ function world({ topBar = true, tooltips = true } = {}) {
 	}
 	const hud = new P(null, 'Hud'), ctx = new P(hud, 'ability_interrupt_panel');
 	const bar = new P(hud, 'TopBar');
-	if (topBar) new P(new P(bar, 'TopBarPlayer7', 'LocalPlayer'), 'HeroBadge').heroid = 64;
+	if (topBar) new P(new P(bar, 'TopBarPlayer7', 'LocalPlayer'), 'HeroBadge').heroid = JSON.parse(src('heroes.json'))[hero][0];
 	new P(hud, 'crosshair', topBar ? '' : 'hero_drifter');
 	const container = new P(hud, 'AbilitiesContainer');
 	const abilities = new P(Object.assign(new P(container, 'hud_signature'), { actualyoffset: 300 }), 'abilities');
@@ -49,7 +49,7 @@ function world({ topBar = true, tooltips = true } = {}) {
 		new P(p, '', 'BaseValue', '0'); new P(p, '', 'CurrentValue', value);
 	};
 	const token = vm.runInNewContext('(' + /function token\(str\) \{[\s\S]*?\n\t\}/.exec(src('ability_numbers.js'))[0] + ')');
-	const order = JSON.parse(src('heroes.json')).hero_drifter.slice(1).map(a => token(a));
+	const order = JSON.parse(src('heroes.json'))[hero].slice(1).map(a => token(a));
 	let tip = null, hear = () => {};
 	const classes = [];
 	const hold = (c, on) => { container.cls[on ? 'add' : 'delete'](c); classes.forEach(f => f(c, on)); };
@@ -68,12 +68,12 @@ function world({ topBar = true, tooltips = true } = {}) {
 		at(0.08, () => { // the numbers arrive a little later than the tooltip
 			tip.kids = [];
 			const n = order.indexOf(tok) + 1;
-			new P(tip, '', 'AbilityName', n === 1 ? 'Rend' : 'Ability ' + n);
+			new P(tip, '', 'AbilityName', hero !== 'hero_drifter' ? $name(tok) : n === 1 ? 'Rend' : 'Ability ' + n);
 			const block = new P(tip, '', 'AbilityPropertiesBlock');
 			const main = new P(block, 'PromotedPropertiesContainer'), basic = new P(block, 'BasicPropertiesContainer');
 			if (n === 3) return [['prop_damage', '15%'], ['prop_distance', '20m'], ['prop_bullet_damage', state.perKill], ['prop_healing', '24%'], ['', '+300']].forEach(b => prop(main, ...b));
 			if (n === 4) return ['15.0m', '+2m', '1200.5'].forEach(v => prop(main, '', v));
-			if (n === 2 && state.many) {
+			if (n === (hero === 'hero_drifter' ? 2 : 1) && state.many) {
 				state.many.forEach(v => prop(v[2] ? basic : main, v[0], v[1]));
 				return;
 			}
@@ -86,9 +86,10 @@ function world({ topBar = true, tooltips = true } = {}) {
 			prop(basic, 'prop_distance', '8<span class="PostfixValue">m</span>');
 		});
 	};
+	const $name = tok => JSON.parse(src('heroes.json'))[hero][order.indexOf(tok) + 1] + ' name';
 	const names = { drifter_blood_blast: 'Rend', drifter_shadow_mark: 'Ability 2', ability_drifter_hunger: 'Ability 3', drifter_darkness: 'Ability 4' };
 	const api = self => ({
-		GetContextPanel: () => self, BImageFileExists: f => f.endsWith(`an_live_${state.live}.vxml`), Msg: m => msgs.push(m), Schedule: at, Localize: k => names[k.slice(1)] || k,
+		GetContextPanel: () => self, BImageFileExists: f => f.endsWith(`an_live_${state.live}.vxml`), Msg: m => msgs.push(m), Schedule: at, Localize: k => names[k.slice(1)] || (hero !== 'hero_drifter' ? k.slice(1) + ' name' : k),
 		CreatePanel: (type, parent, id) => new P(parent, id),
 		RegisterForUnhandledEvent: (e, f) => {
 			assert.ok(['TooltipVisible', 'GlobalClassChanged'].includes(e));
@@ -192,6 +193,13 @@ const tests = {
 			['prop_duration', '10s', 1], [boon, '45', 1], ['prop_tech_damage', '50', 1]];
 		w.run(8);
 		assert.deepEqual(w.shown(1), [['10 #25805a', '175% #4a4a4a'], ['28 #7b3fb5'], ['10s #4a4a4a', '45 #25805a'], ['50 #7b3fb5']]);
+	},
+	'Threadsap shows its stolen spirit and maximum as one number'() {
+		const w = world({ hero: 'hero_baba' }), boon = ' ScalingStat_ELevelUpBoons';
+		w.state.many = [['prop_spirit' + boon, '12.7'], ['', '175%'], ['prop_tech_damage', '27'],
+			['prop_duration', '16s', 1], [boon, '51', 1], ['prop_tech_damage', '50', 1]];
+		w.run(8);
+		assert.deepEqual(w.shown(0), [['12.7/51 #25805a'], ['175% #4a4a4a', '27 #7b3fb5'], ['16s #4a4a4a', '50 #7b3fb5']]);
 	},
 	'boxes carry the matching game icon, or none'() {
 		const w = world(); w.run(8);
